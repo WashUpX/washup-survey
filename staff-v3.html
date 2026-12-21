@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WashUp Express — Staff &amp; Admin Portal</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0077cc;
+      --primary-dark: #005a9c;
+      --accent: #0ea5e9;
+      --ok: #059669;
+      --ok-bg: #ecfdf5;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --bad: #dc2626;
+      --bad-bg: #fef2f2;
+      --border: #e2e8f0;
+      --radius: 16px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+    .hidden { display: none !important; }
+
+    /* Login Screen */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 14px;
+      background: linear-gradient(145deg, #0c4a6e 0%, #0077cc 55%, #0ea5e9 100%);
+    }
+    .login-card {
+      background: #fff;
+      width: 100%;
+      max-width: 420px;
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+      text-align: center;
+    }
+    .login-logo {
+      height: 54px;
+      width: auto;
+      max-width: 80%;
+      object-fit: contain;
+      margin: 0 auto 10px;
+      display: block;
+    }
+    .login-title { font-size: 20px; font-weight: 800; margin: 0 0 4px; color: #0f172a; }
+    .login-sub { font-size: 13px; color: var(--muted); margin: 0 0 18px; }
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+      gap: 4px;
+    }
+    .mode-tab {
+      border: 0;
+      background: transparent;
+      padding: 9px 10px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .mode-tab.active {
+      background: #fff;
+      color: var(--primary-dark);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+    .field { text-align: left; margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+    input[type="text"], input[type="password"], select {
+      width: 100%;
+      padding: 12px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0, 119, 204, 0.12); }
+    .btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.05s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-ok { background: var(--ok); color: #fff; }
+    .btn-danger { background: var(--bad); color: #fff; }
+    .btn-secondary { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 8px; }
+    .btn-full { width: 100%; padding: 13px; font-size: 15px; }
+    .login-err {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--bad-bg);
+      color: var(--bad);
+      font-size: 13px;
+      font-weight: 600;
+      display: none;
+    }
+    .login-err.show { display: block; }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 12px; }
+
+    /* Top App Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+    }
+    .topbar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand-group { display: flex; align-items: center; gap: 10px; }
+    .brand-logo { height: 36px; width: auto; object-fit: contain; }
+    .brand-title { font-weight: 800; font-size: 15px; color: #0f172a; }
+    .user-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #f1f5f9;
+      padding: 5px 10px;
+      border-radius: 999px;
+      color: #334155;
+    }
+    .role-badge {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      background: var(--primary);
+      color: #fff;
+    }
+    .role-badge.admin { background: #7c3aed; }
+    .sync-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      color: var(--ok);
+    }
+    .sync-pill.warn { background: var(--warn-bg); color: var(--warn); }
+
+    /* Main Container */
+    .container { max-width: 1040px; margin: 0 auto; padding: 18px 14px 50px; }
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .nav-tab {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: #475569;
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nav-tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .card-title { font-size: 16px; font-weight: 800; margin: 0; }
+    .card-sub { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 780px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 4px;
+      background: var(--primary);
+    }
+    .kpi.green::before { background: var(--ok); }
+    .kpi.purple::before { background: #7c3aed; }
+    .kpi.red::before { background: var(--bad); }
+    .kpi.amber::before { background: var(--warn); }
+    .kpi-label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; }
+    .kpi-val { font-size: 28px; font-weight: 900; margin: 4px 0 2px; color: #0f172a; }
+    .kpi-note { font-size: 12px; color: var(--muted); }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 780px) { .two-col { grid-template-columns: 1fr; } }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    @media (max-width: 600px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    /* Bars */
+    .bar-row { margin-bottom: 12px; }
+    .bar-meta { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+    .bar-track { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0077cc, #0ea5e9); transition: width 0.35s ease; }
+    .bar-fill.green { background: linear-gradient(90deg, #059669, #10b981); }
+    .bar-fill.amber { background: linear-gradient(90deg, #d97706, #f59e0b); }
+    .bar-fill.red { background: linear-gradient(90deg, #dc2626, #f87171); }
+
+    /* Result Box */
+    .result {
+      margin-top: 12px;
+      border-radius: 12px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .result.show { display: block; }
+    .result.unused { background: var(--ok-bg); border-color: #a7f3d0; }
+    .result.redeemed { background: var(--warn-bg); border-color: #fde68a; }
+    .result.missing, .result.blocked { background: var(--bad-bg); border-color: #fecaca; }
+    .result-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 19px; font-weight: 800; }
+    .alert-box { padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; margin: 8px 0; }
+    .alert-box.bad { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-box.ok { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+
+    /* Tables / Lists */
+    .list { display: grid; gap: 10px; }
+    .item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: #fff;
+      flex-wrap: wrap;
+    }
+    .item.flag-card { border-left: 4px solid var(--bad); background: #fffafb; }
+    .item.cb-card { border-left: 4px solid #7c3aed; background: #faf5ff; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge.unused { background: var(--ok-bg); color: var(--ok); }
+    .badge.redeemed { background: var(--warn-bg); color: var(--warn); }
+    .badge.flag { background: var(--bad-bg); color: var(--bad); }
+    .badge.cb { background: #f3e8ff; color: #6d28d9; }
+    .plate-pill {
+      display: inline-block;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      margin-left: 4px;
+    }
+
+    .winner-card {
+      background: linear-gradient(135deg, #eff6ff 0%, #ecfdf5 100%);
+      border: 2px dashed var(--primary);
+      border-radius: 14px;
+      padding: 18px;
+      text-align: center;
+      margin-top: 10px;
+      display: none;
+    }
+    .winner-card.show { display: block; }
+    .winner-plate {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #0369a1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin: 4px 0;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN VIEW -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <img src="logo-transparent-6b1f29b6a1ca51.16320290.png" alt="WashUp Express" class="login-logo" onerror="this.style.display='none'" />
+      <h1 class="login-title">WashUp Express Portal</h1>
+      <p class="login-sub">Sign in to redeem coupons or manage operations</p>
+
+      <div class="mode-tabs">
+        <button type="button" class="mode-tab active" id="tabStaffLogin">Staff Login</button>
+        <button type="button" class="mode-tab" id="tabAdminLogin">Manager / Admin</button>
+      </div>
+
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginUser">Username</label>
+          <input type="text" id="loginUser" placeholder="e.g. alex" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="loginPin" id="loginPinLabel">4–8 Digit Passcode</label>
+          <input type="password" id="loginPin" placeholder="Enter your code" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="loginBtn">Sign In to Staff Portal</button>
+        <div class="login-err" id="loginErr"></div>
+      </form>
+
+      <div class="hint" id="loginHint">
+        Accounts sync live with the <strong>Users</strong> tab in your Google Sheet.
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTHENTICATED APP -->
+  <div id="appView" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-group">
+          <img src="logo-transparent-6b1f29b6a1ca51.16320290.png" alt="WashUp Express" class="brand-logo" onerror="this.style.display='none'" />
+          <span class="brand-title">WashUp Operations</span>
+        </div>
+        <div class="row">
+          <span class="sync-pill warn" id="syncStatus">Connecting...</span>
+          <span class="user-pill">
+            <span id="activeUserLabel">User</span>
+            <span class="role-badge" id="activeRoleBadge">STAFF</span>
+          </span>
+          <button type="button" class="btn btn-secondary btn-sm" id="logoutBtn">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div class="nav-tabs" id="navTabs">
+        <button type="button" class="nav-tab active" data-panel="staffPanel">Coupon &amp; Plate Lookup</button>
+        <button type="button" class="nav-tab admin-only hidden" data-panel="dashPanel">Manager Dashboard</button>
+        <button type="button" class="nav-tab admin-only hidden" data-panel="followPanel">Callbacks &amp; Flags <span id="alertCountPill" class="badge flag" style="margin-left:4px;">0</span></button>
+        <button type="button" class="nav-tab admin-only hidden" data-panel="teamPanel">Team Access</button>
+      </div>
+
+      <!-- PANEL 1: STAFF COUPON & LICENSE PLATE LOOKUP -->
+      <section id="staffPanel">
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Total Codes</div>
+            <div class="kpi-val" id="statTotal">0</div>
+            <div class="kpi-note">Submitted surveys</div>
+          </div>
+          <div class="kpi green">
+            <div class="kpi-label">Unused</div>
+            <div class="kpi-val" id="statUnused">0</div>
+            <div class="kpi-note">Ready to redeem</div>
+          </div>
+          <div class="kpi amber">
+            <div class="kpi-label">Redeemed</div>
+            <div class="kpi-val" id="statRedeemed">0</div>
+            <div class="kpi-note">Used coupons</div>
+          </div>
+          <div class="kpi purple">
+            <div class="kpi-label">Eligible Plates</div>
+            <div class="kpi-val" id="statPlates">0</div>
+            <div class="kpi-note">1 entry per car</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Check Coupon Code &amp; License Plate (1 per car)</h2>
+              <p class="card-sub">Redemptions are automatically logged under your username (<strong id="loggedAsName">Staff</strong>).</p>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field" style="margin:0;">
+              <label for="lookupInput">Coupon Code (WU-XXXX-27 or 4 chars)</label>
+              <input type="text" id="lookupInput" placeholder="e.g. 4K9M or WU-4K9M-27" autocapitalize="characters" />
+            </div>
+            <div class="field" style="margin:0;">
+              <label for="plateInput">License Plate Number</label>
+              <input type="text" id="plateInput" placeholder="e.g. ABC1234" autocapitalize="characters" />
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <button type="button" class="btn btn-primary" id="lookupBtn" style="flex:1;">Check Code &amp; Plate</button>
+            <button type="button" class="btn btn-secondary" id="clearBtn">Clear</button>
+          </div>
+          <div class="result" id="resultBox"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Monthly Drawing — Pick Winner by License Plate</h2>
+              <p class="card-sub">Randomly draws from unique redeemed license plates (1 entry per vehicle).</p>
+            </div>
+            <button type="button" class="btn btn-ok btn-sm" id="drawBtn">Draw Random Plate</button>
+          </div>
+          <div class="winner-card" id="winnerCard">
+            <div class="muted" style="font-weight:800; text-transform:uppercase;">Winning License Plate</div>
+            <div class="winner-plate" id="winnerPlate">ABC1234</div>
+            <div class="muted" id="winnerMeta" style="font-size:13px; color:#334155;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Recent Codes</h2>
+            <div class="row">
+              <select id="filterSel" style="width:auto; padding:7px 10px; font-size:13px;">
+                <option value="all">All</option>
+                <option value="Unused">Unused</option>
+                <option value="Redeemed">Redeemed</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" id="refreshBtn">Refresh</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="exportBtn">CSV</button>
+            </div>
+          </div>
+          <div class="list" id="codeList"></div>
+        </div>
+      </section>
+
+      <!-- PANEL 2: MANAGER DASHBOARD -->
+      <section id="dashPanel" class="hidden">
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Survey Responses</div>
+            <div class="kpi-val" id="dTotal">0</div>
+            <div class="kpi-note" id="dTotalNote">Total completed</div>
+          </div>
+          <div class="kpi green">
+            <div class="kpi-label">Overall Avg Rating</div>
+            <div class="kpi-val" id="dAvg">—</div>
+            <div class="kpi-note">Out of 5.0 stars</div>
+          </div>
+          <div class="kpi purple">
+            <div class="kpi-label">Callback Requests</div>
+            <div class="kpi-val" id="dCallbacks">0</div>
+            <div class="kpi-note">Customers waiting</div>
+          </div>
+          <div class="kpi red">
+            <div class="kpi-label">Flagged Negative</div>
+            <div class="kpi-val" id="dFlagged">0</div>
+            <div class="kpi-note">Rating ≤ 2 or NPS ≤ 6</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Category Ratings Breakdown</h2>
+                <p class="card-sub">Average scores from 1 (Poor) to 5 (Excellent)</p>
+              </div>
+            </div>
+            <div id="ratingBars"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">NPS &amp; Customer Sentiment</h2>
+                <p class="card-sub">How likely customers are to recommend WashUp (0–10)</p>
+              </div>
+            </div>
+            <div style="display:flex; align-items:baseline; gap:10px; margin-bottom:14px;">
+              <span style="font-size:38px; font-weight:900; color:#0f172a;" id="dNpsScore">—</span>
+              <span class="muted" id="dNpsLabel">Avg NPS score</span>
+            </div>
+            <div id="npsBars"></div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Wash Tier Mix</h2>
+            </div>
+            <div id="tierBars"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Top Redemption Activity by Staff</h2>
+            </div>
+            <div id="staffActivity"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 3: CALLBACKS & NEGATIVE FLAGS -->
+      <section id="followPanel" class="hidden">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Requested Callbacks</h2>
+                <p class="card-sub">Customers who asked for ownership follow-up</p>
+              </div>
+              <span class="badge cb" id="cbBadgeCount">0</span>
+            </div>
+            <div class="list" id="callbackList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Flagged Negative Reviews</h2>
+                <p class="card-sub">Any rating ≤ 2/5 or NPS ≤ 6/10</p>
+              </div>
+              <span class="badge flag" id="flagBadgeCount">0</span>
+            </div>
+            <div class="list" id="flagList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 4: TEAM ACCESS & PASSWORD MANAGEMENT (LIVE GOOGLE SHEET SYNC) -->
+      <section id="teamPanel" class="hidden">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Add New Staff Account</h2>
+              <p class="card-sub">Saves directly to your Google Sheet <strong>Users</strong> tab so it works across all devices.</p>
+            </div>
+          </div>
+          <form id="addUserForm">
+            <div class="grid-3">
+              <div class="field" style="margin:0;">
+                <label for="newUsername">Username</label>
+                <input type="text" id="newUsername" placeholder="e.g. maria" required />
+              </div>
+              <div class="field" style="margin:0;">
+                <label for="newDisplay">Display Name (logged)</label>
+                <input type="text" id="newDisplay" placeholder="e.g. Maria G." required />
+              </div>
+              <div class="field" style="margin:0;">
+                <label for="newPin">4–8 Digit Code</label>
+                <input type="text" id="newPin" placeholder="e.g. 4829" pattern="\d{4,8}" maxlength="8" required />
+              </div>
+            </div>
+            <div class="row" style="margin-top:12px;">
+              <select id="newRole" style="width:auto;">
+                <option value="staff">Staff (Lookup &amp; Redeem)</option>
+                <option value="admin">Manager / Admin (Full Access)</option>
+              </select>
+              <button type="submit" class="btn btn-primary" id="addUserBtn">+ Add Employee</button>
+              <span class="muted" id="teamMsg"></span>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Authorized Team Accounts</h2>
+              <p class="card-sub" id="teamSyncSub">Synced live with your Google Sheet Users tab.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="refreshUsersBtn">Sync Users</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>Display Name</th>
+                  <th>Role</th>
+                  <th>Passcode</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="teamTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz0TRtIhDxF3oaMuHSMWVMjUg1O55l_dGlBVraowkwD-Q5EJDurXjJGf1Mff2I9bAEL/exec';
+    const LOCAL_KEY = 'washup_codes_backup_v1';
+    const USERS_KEY = 'washup_portal_users_v1';
+    const SESSION_KEY = 'washup_portal_session_v1';
+
+    let codes = [];
+    let usersCache = [];
+    let loginMode = 'staff';
+    let currentUser = null;
+
+    function getFallbackUsers() {
+      try {
+        const raw = localStorage.getItem(USERS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) return parsed;
+        }
+      } catch (_) {}
+      return [
+        { username: 'admin', name: 'Manager', role: 'admin', pin: '2027' },
+        { username: 'julz', name: 'Julz M.', role: 'admin', pin: '2026' }
+      ];
+    }
+
+    async function fetchLiveUsers() {
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=users&t=${Date.now()}`);
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.users) && data.users.length) {
+          usersCache = data.users;
+          localStorage.setItem(USERS_KEY, JSON.stringify(usersCache));
+          const sub = document.getElementById('teamSyncSub');
+          if (sub) sub.textContent = 'Live synced with your Google Sheet Users tab.';
+          return usersCache;
+        }
+      } catch (_) {
+        const sub = document.getElementById('teamSyncSub');
+        if (sub) sub.textContent = 'Offline — showing cached accounts.';
+      }
+      usersCache = getFallbackUsers();
+      return usersCache;
+    }
+
+    async function postUserAction(payload) {
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!data || !data.ok) throw new Error(data?.error || 'User sync failed');
+      usersCache = data.users || [];
+      localStorage.setItem(USERS_KEY, JSON.stringify(usersCache));
+      return usersCache;
+    }
+
+    // Login UI switching
+    const tabStaffLogin = document.getElementById('tabStaffLogin');
+    const tabAdminLogin = document.getElementById('tabAdminLogin');
+    const loginBtn = document.getElementById('loginBtn');
+    const loginErr = document.getElementById('loginErr');
+
+    function setLoginMode(mode) {
+      loginMode = mode;
+      tabStaffLogin.classList.toggle('active', mode === 'staff');
+      tabAdminLogin.classList.toggle('active', mode === 'admin');
+      loginBtn.textContent = mode === 'admin' ? 'Sign In to Manager Portal' : 'Sign In to Staff Portal';
+      loginErr.classList.remove('show');
+    }
+    tabStaffLogin.onclick = () => setLoginMode('staff');
+    tabAdminLogin.onclick = () => setLoginMode('admin');
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const u = document.getElementById('loginUser').value.trim().toLowerCase();
+      const p = document.getElementById('loginPin').value.trim();
+
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Checking...';
+      loginErr.classList.remove('show');
+
+      const users = await fetchLiveUsers();
+      const match = users.find(x => String(x.username || '').toLowerCase() === u && String(x.pin) === p);
+
+      loginBtn.disabled = false;
+      loginBtn.textContent = loginMode === 'admin' ? 'Sign In to Manager Portal' : 'Sign In to Staff Portal';
+
+      if (!match) {
+        loginErr.textContent = 'Invalid username or passcode.';
+        loginErr.classList.add('show');
+        return;
+      }
+      if (loginMode === 'admin' && match.role !== 'admin') {
+        loginErr.textContent = 'This account does not have Manager/Admin access.';
+        loginErr.classList.add('show');
+        return;
+      }
+      currentUser = match;
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(match));
+      enterApp();
+    });
+
+    function enterApp() {
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('appView').classList.remove('hidden');
+      document.getElementById('activeUserLabel').textContent = currentUser.name;
+      document.getElementById('loggedAsName').textContent = `${currentUser.name} (${currentUser.username})`;
+      const badge = document.getElementById('activeRoleBadge');
+      badge.textContent = currentUser.role === 'admin' ? 'ADMIN' : 'STAFF';
+      badge.classList.toggle('admin', currentUser.role === 'admin');
+
+      const isAdmin = currentUser.role === 'admin';
+      document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
+
+      if (isAdmin && loginMode === 'admin') switchPanel('dashPanel');
+      else switchPanel('staffPanel');
+
+      loadLiveCodes();
+      if (isAdmin) {
+        renderTeam();
+        fetchLiveUsers().then(renderTeam);
+      }
+    }
+
+    document.getElementById('logoutBtn').onclick = () => {
+      currentUser = null;
+      sessionStorage.removeItem(SESSION_KEY);
+      document.getElementById('loginForm').reset();
+      document.getElementById('appView').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+    };
+
+    function switchPanel(panelId) {
+      ['staffPanel', 'dashPanel', 'followPanel', 'teamPanel'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== panelId);
+      });
+      document.querySelectorAll('.nav-tab').forEach(t => {
+        t.classList.toggle('active', t.dataset.panel === panelId);
+      });
+    }
+    document.querySelectorAll('.nav-tab').forEach(t => {
+      t.addEventListener('click', () => switchPanel(t.dataset.panel));
+    });
+
+    const syncStatus = document.getElementById('syncStatus');
+    const resultBox = document.getElementById('resultBox');
+    const lookupInput = document.getElementById('lookupInput');
+    const plateInput = document.getElementById('plateInput');
+
+    function normalizeCode(raw) {
+      const clean = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      if (/^[A-Z0-9]{4}$/.test(clean)) return `WU-${clean}-27`;
+      return clean;
+    }
+    function normalizePlate(raw) {
+      return String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    }
+    function formatDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return isNaN(d.getTime()) ? iso : d.toLocaleString();
+    }
+    function getPlateEntry(c) {
+      return normalizePlate(c.licensePlate || c.plate || '');
+    }
+    function findExistingRedemptionByPlate(plate, excludeCode = '') {
+      if (!plate) return null;
+      return codes.find(c =>
+        c.status === 'Redeemed' &&
+        getPlateEntry(c) === plate &&
+        String(c.code || '').toUpperCase() !== excludeCode.toUpperCase()
+      ) || null;
+    }
+
+    async function loadLiveCodes() {
+      syncStatus.textContent = 'Syncing...';
+      syncStatus.classList.add('warn');
+      try {
+        const res = await fetch(`${SCRIPT_URL}?t=${Date.now()}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Fetch failed');
+        codes = (data.codes || []).slice().reverse();
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(codes));
+        syncStatus.textContent = 'Live synced';
+        syncStatus.classList.remove('warn');
+      } catch (_) {
+        codes = JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]');
+        syncStatus.textContent = 'Offline (cached)';
+        syncStatus.classList.add('warn');
+      }
+      renderAll();
+    }
+
+    async function updateCodeStatus(code, action, staffLabel = '', licensePlate = '') {
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, code, staffInitials: staffLabel, licensePlate })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Update failed');
+      await loadLiveCodes();
+      showResult(code, licensePlate);
+    }
+
+    function showResult(rawCode, rawPlate) {
+      const targetCode = normalizeCode(rawCode);
+      const targetPlate = normalizePlate(rawPlate);
+      if (!targetCode && !targetPlate) { resultBox.classList.remove('show'); return; }
+      resultBox.className = 'result show';
+
+      if (!targetCode && targetPlate) {
+        const hit = findExistingRedemptionByPlate(targetPlate);
+        if (hit) {
+          resultBox.classList.add('blocked');
+          resultBox.innerHTML = `<div class="result-code">PLATE ${targetPlate} — ALREADY USED</div>
+            <div class="muted" style="color:#7f1d1d;margin-top:4px;">Redeemed code <strong>${hit.code}</strong> (${hit.washTier || '—'}) by <strong>${hit.redeemedBy || 'Staff'}</strong> on ${formatDate(hit.redeemedAt)}.</div>`;
+        } else {
+          resultBox.classList.add('unused');
+          resultBox.innerHTML = `<div class="result-code">PLATE ${targetPlate} — ELIGIBLE</div>
+            <div class="muted" style="color:#065f46;margin-top:4px;">No redeemed coupons found for this plate yet.</div>`;
+        }
+        return;
+      }
+
+      const item = codes.find(c => String(c.code || '').toUpperCase() === targetCode);
+      if (!item) {
+        resultBox.classList.add('missing');
+        resultBox.innerHTML = `<div class="result-code">${targetCode}</div><div class="muted" style="margin-top:4px;">Code not found. Tap Refresh if just submitted.</div>`;
+        return;
+      }
+
+      const itemPlate = getPlateEntry(item);
+      if (item.status === 'Redeemed') {
+        resultBox.classList.add('redeemed');
+        resultBox.innerHTML = `
+          <div class="result-code">${item.code} — ALREADY REDEEMED</div>
+          <div class="muted" style="margin:6px 0 10px;color:#78350f;">
+            Wash: ${item.washTier || '—'} · Plate: <strong>${itemPlate || 'Not recorded'}</strong> · Logged by <strong>${item.redeemedBy || 'Staff'}</strong> on ${formatDate(item.redeemedAt)}
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="undoBtn">Undo Redemption</button>`;
+        document.getElementById('undoBtn').onclick = () => updateCodeStatus(item.code, 'undo');
+        return;
+      }
+
+      const plateConflict = targetPlate ? findExistingRedemptionByPlate(targetPlate, item.code) : null;
+      if (plateConflict) {
+        resultBox.classList.add('blocked');
+        resultBox.innerHTML = `
+          <div class="result-code">${item.code} — BLOCKED (1 PER CAR)</div>
+          <div class="alert-box bad">Plate <strong>${targetPlate}</strong> already redeemed <strong>${plateConflict.code}</strong> on ${formatDate(plateConflict.redeemedAt)}.</div>
+          <div class="muted">Limit is 1 coupon per vehicle.</div>`;
+        return;
+      }
+
+      const plateStatusHtml = targetPlate
+        ? `<div class="alert-box ok">Plate <strong>${targetPlate}</strong> is eligible (0 prior redemptions).</div>`
+        : `<div class="alert-box bad">Enter the vehicle's license plate number before marking redeemed.</div>`;
+
+      resultBox.classList.add('unused');
+      resultBox.innerHTML = `
+        <div class="result-code">${item.code} — VALID &amp; UNUSED</div>
+        <div class="muted" style="margin:4px 0;">Wash: ${item.washTier || '—'} · Submitted: ${formatDate(item.submittedAt)} · Expires: ${item.expires || '1/15/2027'}</div>
+        ${plateStatusHtml}
+        <div class="row" style="margin-top:8px;">
+          <input type="text" id="confirmPlate" placeholder="License plate (required)" value="${targetPlate}" autocapitalize="characters" style="max-width:210px;" />
+          <button type="button" class="btn btn-ok" id="redeemBtn">Mark Redeemed (Log as ${currentUser.username})</button>
+        </div>`;
+
+      document.getElementById('redeemBtn').onclick = () => {
+        const finalPlate = normalizePlate(document.getElementById('confirmPlate').value);
+        if (!finalPlate) { alert("Please enter the customer's license plate number first."); return; }
+        if (findExistingRedemptionByPlate(finalPlate, item.code)) {
+          plateInput.value = finalPlate;
+          showResult(item.code, finalPlate);
+          return;
+        }
+        const loggerName = `${currentUser.name} (${currentUser.username})`;
+        updateCodeStatus(item.code, 'redeem', loggerName, finalPlate);
+      };
+    }
+
+    function renderAll() {
+      const total = codes.length;
+      const redeemedList = codes.filter(c => c.status === 'Redeemed');
+      const uniquePlates = new Set(redeemedList.map(getPlateEntry).filter(Boolean));
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statRedeemed').textContent = redeemedList.length;
+      document.getElementById('statUnused').textContent = total - redeemedList.length;
+      document.getElementById('statPlates').textContent = uniquePlates.size;
+
+      const filter = document.getElementById('filterSel').value;
+      const filtered = filter === 'all' ? codes : codes.filter(c => c.status === filter);
+      const listEl = document.getElementById('codeList');
+      listEl.innerHTML = filtered.length
+        ? filtered.slice(0, 60).map(c => {
+            const plate = getPlateEntry(c);
+            return `<div class="item">
+              <div>
+                <div><span class="mono">${c.code}</span> ${plate ? `<span class="plate-pill">${plate}</span>` : ''}</div>
+                <div class="muted">${c.washTier || '—'} · ${formatDate(c.submittedAt)}${c.redeemedBy ? ' · Logged by ' + c.redeemedBy : ''}</div>
+              </div>
+              <span class="badge ${c.status === 'Redeemed' ? 'redeemed' : 'unused'}">${c.status}</span>
+            </div>`;
+          }).join('')
+        : `<div class="muted">No codes found.</div>`;
+
+      const avgOf = (arr) => arr.length ? (arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
+      const qVals = codes.map(c => Number(c.rateQuality)).filter(v => v >= 1 && v <= 5);
+      const fVals = codes.map(c => Number(c.rateFriendly)).filter(v => v >= 1 && v <= 5);
+      const wVals = codes.map(c => Number(c.rateWait)).filter(v => v >= 1 && v <= 5);
+      const npsVals = codes.map(c => (c.nps !== '' && c.nps !== null && c.nps !== undefined) ? Number(c.nps) : NaN).filter(v => !isNaN(v) && v >= 0 && v <= 10);
+
+      const allRatings = [...qVals, ...fVals, ...wVals];
+      const overallAvg = avgOf(allRatings);
+      const qAvg = avgOf(qVals);
+      const fAvg = avgOf(fVals);
+      const wAvg = avgOf(wVals);
+      const npsAvg = avgOf(npsVals);
+
+      const callbacks = codes.filter(c => String(c.callback || '').toLowerCase() === 'yes');
+      const flagged = codes.filter(c => {
+        const rq = Number(c.rateQuality), rf = Number(c.rateFriendly), rw = Number(c.rateWait);
+        const np = (c.nps !== '' && c.nps !== null && c.nps !== undefined) ? Number(c.nps) : NaN;
+        return (rq >= 1 && rq <= 2) || (rf >= 1 && rf <= 2) || (rw >= 1 && rw <= 2) || (!isNaN(np) && np <= 6);
+      });
+
+      document.getElementById('dTotal').textContent = total;
+      document.getElementById('dAvg').textContent = allRatings.length ? overallAvg.toFixed(1) : '—';
+      document.getElementById('dCallbacks').textContent = callbacks.length;
+      document.getElementById('dFlagged').textContent = flagged.length;
+      document.getElementById('alertCountPill').textContent = callbacks.length + flagged.length;
+      document.getElementById('cbBadgeCount').textContent = callbacks.length;
+      document.getElementById('flagBadgeCount').textContent = flagged.length;
+
+      const makeBar = (label, val, max, cls = '') => `
+        <div class="bar-row">
+          <div class="bar-meta"><span>${label}</span><span>${max === 5 ? val.toFixed(1) + ' / 5' : val}</span></div>
+          <div class="bar-track"><div class="bar-fill ${cls}" style="width:${max ? Math.min(100, (val / max) * 100) : 0}%"></div></div>
+        </div>`;
+
+      document.getElementById('ratingBars').innerHTML = allRatings.length
+        ? makeBar('Wash Quality', qAvg, 5, qAvg >= 4 ? 'green' : qAvg >= 3 ? 'amber' : 'red') +
+          makeBar('Team Friendliness', fAvg, 5, fAvg >= 4 ? 'green' : fAvg >= 3 ? 'amber' : 'red') +
+          makeBar('Wait Time', wAvg, 5, wAvg >= 4 ? 'green' : wAvg >= 3 ? 'amber' : 'red')
+        : `<div class="muted">No ratings recorded yet.</div>`;
+
+      const promoters = npsVals.filter(v => v >= 9).length;
+      const passives = npsVals.filter(v => v >= 7 && v <= 8).length;
+      const detractors = npsVals.filter(v => v <= 6).length;
+      document.getElementById('dNpsScore').textContent = npsVals.length ? npsAvg.toFixed(1) : '—';
+      document.getElementById('dNpsLabel').textContent = npsVals.length ? `out of 10 (${npsVals.length} responses)` : 'No NPS data yet';
+      document.getElementById('npsBars').innerHTML = npsVals.length
+        ? makeBar('Promoters (9–10)', promoters, npsVals.length, 'green') +
+          makeBar('Passives (7–8)', passives, npsVals.length, 'amber') +
+          makeBar('Detractors (0–6)', detractors, npsVals.length, 'red')
+        : `<div class="muted">No NPS scores recorded yet.</div>`;
+
+      const tiers = {};
+      codes.forEach(c => { const t = c.washTier || 'Other'; tiers[t] = (tiers[t] || 0) + 1; });
+      document.getElementById('tierBars').innerHTML = Object.keys(tiers).length
+        ? Object.entries(tiers).sort((a, b) => b[1] - a[1]).map(([k, v]) => makeBar(k, v, total)).join('')
+        : `<div class="muted">No survey submissions yet.</div>`;
+
+      const staffMap = {};
+      redeemedList.forEach(c => { const s = c.redeemedBy || 'Unknown'; staffMap[s] = (staffMap[s] || 0) + 1; });
+      document.getElementById('staffActivity').innerHTML = Object.keys(staffMap).length
+        ? Object.entries(staffMap).sort((a, b) => b[1] - a[1]).map(([k, v]) => makeBar(k, v, redeemedList.length, 'green')).join('')
+        : `<div class="muted">No redemptions logged yet.</div>`;
+
+      document.getElementById('callbackList').innerHTML = callbacks.length
+        ? callbacks.map(c => `<div class="item cb-card">
+            <div>
+              <div style="font-weight:800;">${c.code} <span class="badge cb">CALLBACK</span></div>
+              <div class="muted" style="color:#334155;margin-top:3px;">${c.contactInfo || 'No contact info provided'}</div>
+              ${c.comments ? `<div class="muted" style="margin-top:3px;">"${c.comments}"</div>` : ''}
+              <div class="muted" style="margin-top:2px;">${c.washTier || '—'} · ${formatDate(c.submittedAt)}</div>
+            </div>
+          </div>`).join('')
+        : `<div class="muted">No callback requests yet.</div>`;
+
+      document.getElementById('flagList').innerHTML = flagged.length
+        ? flagged.map(c => `<div class="item flag-card">
+            <div>
+              <div style="font-weight:800;">${c.code} <span class="badge flag">FLAGGED</span></div>
+              <div class="muted" style="color:#7f1d1d;margin-top:3px;">
+                Quality: ${c.rateQuality || '—'} · Friendly: ${c.rateFriendly || '—'} · Wait: ${c.rateWait || '—'} · NPS: ${c.nps !== '' && c.nps !== undefined ? c.nps : '—'}
+              </div>
+              ${c.comments ? `<div class="muted" style="color:#334155;margin-top:3px;">"${c.comments}"</div>` : ''}
+              <div class="muted" style="margin-top:2px;">${formatDate(c.submittedAt)}${c.contactInfo ? ' · ' + c.contactInfo : ''}</div>
+            </div>
+          </div>`).join('')
+        : `<div class="muted">No negative reviews flagged yet.</div>`;
+    }
+
+    // Live Google Sheet Team Management
+    function renderTeam() {
+      const users = usersCache.length ? usersCache : getFallbackUsers();
+      const tbody = document.getElementById('teamTableBody');
+      tbody.innerHTML = users.map((u, idx) => `
+        <tr>
+          <td class="mono">${u.username}</td>
+          <td>${u.name}</td>
+          <td><span class="role-badge ${u.role === 'admin' ? 'admin' : ''}">${u.role}</span></td>
+          <td class="mono">${u.pin}</td>
+          <td>
+            <div class="row">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="resetUserPin(${idx})">Reset Code</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="editUserName(${idx})">Edit</button>
+              ${users.length > 1 ? `<button type="button" class="btn btn-danger btn-sm" onclick="deleteUser(${idx})">Remove</button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.resetUserPin = async (idx) => {
+      const u = usersCache[idx];
+      if (!u) return;
+      const next = prompt(`Enter new 4–8 digit passcode for ${u.username}:`, u.pin);
+      if (next === null) return;
+      if (!/^\d{4,8}$/.test(next.trim())) { alert('Passcode must be 4 to 8 digits.'); return; }
+      try {
+        await postUserAction({ action: 'updateUser', oldUsername: u.username, username: u.username, name: u.name, role: u.role, pin: next.trim() });
+        renderTeam();
+      } catch (err) { alert('Could not update Google Sheet: ' + err.message); }
+    };
+
+    window.editUserName = async (idx) => {
+      const u = usersCache[idx];
+      if (!u) return;
+      const newU = prompt('Edit username:', u.username);
+      if (newU === null || !newU.trim()) return;
+      const newN = prompt('Edit display name:', u.name);
+      if (newN === null || !newN.trim()) return;
+      try {
+        await postUserAction({ action: 'updateUser', oldUsername: u.username, username: newU.trim().toLowerCase(), name: newN.trim(), role: u.role, pin: String(u.pin) });
+        renderTeam();
+      } catch (err) { alert('Could not update Google Sheet: ' + err.message); }
+    };
+
+    window.deleteUser = async (idx) => {
+      const u = usersCache[idx];
+      if (!u) return;
+      if (!confirm(`Remove access for ${u.username}?`)) return;
+      try {
+        await postUserAction({ action: 'deleteUser', username: u.username });
+        renderTeam();
+      } catch (err) { alert('Could not remove user from Google Sheet: ' + err.message); }
+    };
+
+    document.getElementById('refreshUsersBtn').onclick = async () => {
+      await fetchLiveUsers();
+      renderTeam();
+    };
+
+    document.getElementById('addUserForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('newUsername').value.trim().toLowerCase();
+      const name = document.getElementById('newDisplay').value.trim();
+      const pin = document.getElementById('newPin').value.trim();
+      const role = document.getElementById('newRole').value;
+      const msg = document.getElementById('teamMsg');
+      const btn = document.getElementById('addUserBtn');
+
+      if (!/^\d{4,8}$/.test(pin)) { msg.textContent = 'Passcode must be 4–8 digits.'; return; }
+      if (usersCache.some(u => String(u.username || '').toLowerCase() === username)) { msg.textContent = 'Username already exists.'; return; }
+
+      btn.disabled = true;
+      msg.textContent = 'Saving to Google Sheet...';
+      try {
+        await postUserAction({ action: 'addUser', username, name, role, pin });
+        e.target.reset();
+        msg.textContent = `Added ${username} live!`;
+        setTimeout(() => msg.textContent = '', 2500);
+        renderTeam();
+      } catch (err) {
+        msg.textContent = 'Save failed: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('drawBtn').onclick = () => {
+      const card = document.getElementById('winnerCard');
+      const plateEl = document.getElementById('winnerPlate');
+      const metaEl = document.getElementById('winnerMeta');
+      const plateMap = new Map();
+      codes.filter(c => c.status === 'Redeemed').forEach(c => {
+        const p = getPlateEntry(c);
+        if (p && !plateMap.has(p)) plateMap.set(p, c);
+      });
+      const entries = Array.from(plateMap.entries());
+      card.classList.add('show');
+      if (!entries.length) {
+        plateEl.textContent = 'NO PLATES YET';
+        metaEl.textContent = 'Redeem coupons with a license plate number to enter vehicles into the drawing.';
+        return;
+      }
+      const [winPlate, winRec] = entries[Math.floor(Math.random() * entries.length)];
+      plateEl.textContent = winPlate;
+      metaEl.textContent = `Code: ${winRec.code} · Wash: ${winRec.washTier || '—'} · Out of ${entries.length} eligible plate${entries.length === 1 ? '' : 's'}`;
+    };
+
+    document.getElementById('lookupBtn').onclick = () => showResult(lookupInput.value, plateInput.value);
+    lookupInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') showResult(lookupInput.value, plateInput.value); });
+    plateInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') showResult(lookupInput.value, plateInput.value); });
+    document.getElementById('clearBtn').onclick = () => { lookupInput.value = ''; plateInput.value = ''; resultBox.classList.remove('show'); };
+    document.getElementById('filterSel').onchange = renderAll;
+    document.getElementById('refreshBtn').onclick = loadLiveCodes;
+    document.getElementById('exportBtn').onclick = () => {
+      const header = ['Code','SubmittedAt','WashTier','Status','Expires','RedeemedBy','RedeemedAt','LicensePlate'];
+      const rows = codes.map(c => header.map(k => {
+        const val = k === 'LicensePlate' ? getPlateEntry(c) : (c[k[0].toLowerCase()+k.slice(1)] || '');
+        return `"${String(val).replace(/"/g,'""')}"`;
+      }).join(','));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([[header.join(','), ...rows].join('\n')], { type: 'text/csv' }));
+      a.download = 'washup_redemptions.csv';
+      a.click();
+    };
+
+    try {
+      const saved = sessionStorage.getItem(SESSION_KEY);
+      if (saved) { currentUser = JSON.parse(saved); enterApp(); }
+    } catch (_) {}
+  </script>
+</body>
+</html>
