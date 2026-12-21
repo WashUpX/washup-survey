@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WashUp Express — Staff Code Lookup</title>
+  <style>
+    :root {
+      --bg: #f3f6fa;
+      --card: #ffffff;
+      --text: #102033;
+      --muted: #5a6b82;
+      --primary: #0077cc;
+      --ok: #0a8754;
+      --ok-bg: #e7f7ef;
+      --warn: #b45309;
+      --warn-bg: #fff5e6;
+      --bad: #c0392b;
+      --bad-bg: #fdecec;
+      --border: #d8e1ec;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px 14px 40px;
+    }
+    .wrap { max-width: 680px; margin: 0 auto; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    h1 { font-size: 20px; margin: 0; }
+    .sync-status {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      color: var(--ok);
+    }
+    .sync-status.warn { background: var(--warn-bg); color: var(--warn); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(16, 32, 51, 0.04);
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-num { font-size: 22px; font-weight: 800; }
+    .stat-label { font-size: 12px; color: var(--muted); }
+    .row { display: flex; gap: 8px; }
+    input[type="text"], select {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 16px;
+      font-family: inherit;
+    }
+    .btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn.secondary {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn.ok { background: var(--ok); color: #fff; }
+    .result {
+      margin-top: 12px;
+      border-radius: 12px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .result.show { display: block; }
+    .result.unused { background: var(--ok-bg); border-color: #b7e4cc; }
+    .result.redeemed { background: var(--warn-bg); border-color: #f5d0a9; }
+    .result.missing { background: var(--bad-bg); border-color: #f1c0bc; }
+    .result-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 22px;
+      font-weight: 800;
+    }
+    .meta { font-size: 13px; color: #2b3a4a; margin: 6px 0 10px; }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .list { display: grid; gap: 8px; }
+    .item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .badge.unused { background: var(--ok-bg); color: var(--ok); }
+    .badge.redeemed { background: var(--warn-bg); color: var(--warn); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <h1>WashUp Express — Staff Code Lookup</h1>
+      <span class="sync-status warn" id="syncStatus">Connecting...</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="stat-num" id="statTotal">0</div><div class="stat-label">Total Codes</div></div>
+      <div class="stat"><div class="stat-num" id="statUnused">0</div><div class="stat-label">Unused</div></div>
+      <div class="stat"><div class="stat-num" id="statRedeemed">0</div><div class="stat-label">Redeemed</div></div>
+    </div>
+
+    <div class="card">
+      <label class="muted" for="lookupInput">Enter full code (WU-XXXX-27) or just the 4 middle characters</label>
+      <div class="row" style="margin-top:6px;">
+        <input type="text" id="lookupInput" placeholder="e.g. 4K9M or WU-4K9M-27" autocapitalize="characters" />
+        <button class="btn" id="lookupBtn">Check</button>
+      </div>
+      <div class="result" id="resultBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <strong>Recent Codes</strong>
+        <div class="row">
+          <select id="filterSel" style="width:auto; padding:8px 10px; font-size:13px;">
+            <option value="all">All</option>
+            <option value="Unused">Unused</option>
+            <option value="Redeemed">Redeemed</option>
+          </select>
+          <button class="btn secondary" id="refreshBtn" style="padding:8px 12px; font-size:13px;">Refresh</button>
+          <button class="btn secondary" id="exportBtn" style="padding:8px 12px; font-size:13px;">CSV</button>
+        </div>
+      </div>
+      <div class="list" id="codeList"></div>
+    </div>
+  </div>
+
+  <script>
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz0TRtIhDxF3oaMuHSMWVMjUg1O55l_dGlBVraowkwD-Q5EJDurXjJGf1Mff2I9bAEL/exec';
+    const LOCAL_KEY = 'washup_codes_backup_v1';
+    let codes = [];
+
+    const syncStatus = document.getElementById('syncStatus');
+    const resultBox = document.getElementById('resultBox');
+    const lookupInput = document.getElementById('lookupInput');
+
+    function normalizeCode(raw) {
+      const clean = raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      if (/^[A-Z0-9]{4}$/.test(clean)) return `WU-${clean}-27`;
+      return clean;
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return isNaN(d.getTime()) ? iso : d.toLocaleString();
+    }
+
+    async function loadLiveCodes() {
+      syncStatus.textContent = 'Syncing...';
+      syncStatus.classList.add('warn');
+      try {
+        const res = await fetch(`${SCRIPT_URL}?t=${Date.now()}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Fetch failed');
+        codes = (data.codes || []).slice().reverse();
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(codes));
+        syncStatus.textContent = 'Live synced with Google Sheet';
+        syncStatus.classList.remove('warn');
+      } catch (_) {
+        codes = JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]');
+        syncStatus.textContent = 'Offline (showing cached codes)';
+        syncStatus.classList.add('warn');
+      }
+      render();
+    }
+
+    async function updateCodeStatus(code, action, staffInitials = '') {
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, code, staffInitials })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Update failed');
+      await loadLiveCodes();
+      showResult(code);
+    }
+
+    function showResult(raw) {
+      const target = normalizeCode(raw);
+      if (!target) { resultBox.classList.remove('show'); return; }
+      const item = codes.find(c => c.code.toUpperCase() === target);
+
+      resultBox.className = 'result show';
+      if (!item) {
+        resultBox.classList.add('missing');
+        resultBox.innerHTML = `<div class="result-code">${target}</div><div class="meta">Code not found in the sheet. Try tapping <strong>Refresh</strong> if just submitted.</div>`;
+        return;
+      }
+
+      if (item.status === 'Redeemed') {
+        resultBox.classList.add('redeemed');
+        resultBox.innerHTML = `
+          <div class="result-code">${item.code} — ALREADY REDEEMED</div>
+          <div class="meta">Wash: ${item.washTier || '—'} · Redeemed by <strong>${item.redeemedBy || 'Staff'}</strong> on ${formatDate(item.redeemedAt)}</div>
+          <button class="btn secondary" id="undoBtn">Undo Redemption</button>
+        `;
+        document.getElementById('undoBtn').onclick = () => updateCodeStatus(item.code, 'undo');
+      } else {
+        resultBox.classList.add('unused');
+        resultBox.innerHTML = `
+          <div class="result-code">${item.code} — VALID &amp; UNUSED</div>
+          <div class="meta">Wash: ${item.washTier || '—'} · Submitted: ${formatDate(item.submittedAt)} · Expires: ${item.expires || '1/15/2027'}</div>
+          <div class="row">
+            <input type="text" id="staffInit" placeholder="Your initials (e.g. JM)" maxlength="8" style="max-width:190px;" />
+            <button class="btn ok" id="redeemBtn">Mark Redeemed</button>
+          </div>
+        `;
+        document.getElementById('redeemBtn').onclick = () => {
+          const initials = document.getElementById('staffInit').value.trim().toUpperCase() || 'STAFF';
+          updateCodeStatus(item.code, 'redeem', initials);
+        };
+      }
+    }
+
+    function render() {
+      const total = codes.length;
+      const redeemed = codes.filter(c => c.status === 'Redeemed').length;
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statRedeemed').textContent = redeemed;
+      document.getElementById('statUnused').textContent = total - redeemed;
+
+      const filter = document.getElementById('filterSel').value;
+      const filtered = filter === 'all' ? codes : codes.filter(c => c.status === filter);
+      const listEl = document.getElementById('codeList');
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="muted">No codes found.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.slice(0, 50).map(c => `
+        <div class="item">
+          <div>
+            <div class="mono">${c.code}</div>
+            <div class="muted">${c.washTier || '—'} · ${formatDate(c.submittedAt)}${c.redeemedBy ? ' · By ' + c.redeemedBy : ''}</div>
+          </div>
+          <span class="badge ${c.status === 'Redeemed' ? 'redeemed' : 'unused'}">${c.status}</span>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('lookupBtn').addEventListener('click', () => showResult(lookupInput.value));
+    lookupInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') showResult(lookupInput.value); });
+    document.getElementById('filterSel').addEventListener('change', render);
+    document.getElementById('refreshBtn').addEventListener('click', loadLiveCodes);
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const header = ['Code','SubmittedAt','WashTier','Status','Expires','RedeemedBy','RedeemedAt'];
+      const rows = codes.map(c => header.map(k => `"${String(c[k[0].toLowerCase()+k.slice(1)] || '').replace(/"/g,'""')}"`).join(','));
+      const csv = [header.join(','), ...rows].join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = 'washup_redemptions.csv';
+      a.click();
+    });
+
+    loadLiveCodes();
+  </script>
+</body>
+</html>
