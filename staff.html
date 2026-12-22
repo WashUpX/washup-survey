@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WashUp Express — Staff &amp; Admin Portal</title>
+  <link rel="manifest" href="staff-manifest.json" />
+  <link rel="apple-touch-icon" href="logo-transparent-6b1f29b6a1ca51.16320290.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="WashUp Staff" />
+  <meta name="theme-color" content="#0077cc" />
   <style>
     :root {
       --bg: #f1f5f9;
@@ -366,6 +371,32 @@
       border-radius: 8px;
       margin-top: 12px;
     }
+
+    /* Shift & tasks */
+    .shift-hero { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .shift-state { font-size: 22px; font-weight: 900; }
+    .shift-state.on { color: var(--ok); }
+    .shift-state.off { color: var(--muted); }
+    .btn-clock { padding: 14px 22px; font-size: 16px; border-radius: 12px; min-width: 170px; }
+    .task-item { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; background: #fff; }
+    .task-item.overdue { border-left: 4px solid var(--bad); background: #fffafb; }
+    .task-item.soon { border-left: 4px solid var(--warn); }
+    .task-item.done { opacity: 0.6; }
+    .task-item.done .task-title { text-decoration: line-through; }
+    .task-check { width: 30px; height: 30px; min-width: 30px; border-radius: 9px; border: 2px solid var(--primary); background: #fff; cursor: pointer; font-size: 18px; font-weight: 900; color: #fff; display: flex; align-items: center; justify-content: center; }
+    .task-item.done .task-check { background: var(--ok); border-color: var(--ok); }
+    .task-title { font-weight: 700; font-size: 14px; }
+    .task-meta { font-size: 12px; color: var(--muted); }
+    .task-group-title { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); margin: 14px 0 6px; }
+    .chip { display: inline-block; background: #e0f2fe; color: #0369a1; font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 999px; margin: 0 6px 6px 0; }
+    .badge.overdue { background: var(--bad-bg); color: var(--bad); }
+    .badge.done { background: var(--ok-bg); color: var(--ok); }
+    .badge.open { background: #e0f2fe; color: #0369a1; }
+    .toast-wrap { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 50; display: grid; gap: 8px; width: min(92vw, 420px); }
+    .toast { background: #0f172a; color: #fff; padding: 12px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.25); display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+    .toast button { background: transparent; border: 0; color: #93c5fd; font-weight: 800; cursor: pointer; font-size: 13px; }
+    .tl-input { padding: 7px 9px; font-size: 13px; border: 1px solid var(--border); border-radius: 8px; width: 100%; }
+    td select { padding: 5px 7px; font-size: 12px; border-radius: 8px; border: 1px solid var(--border); }
   </style>
 </head>
 <body>
@@ -422,14 +453,68 @@
 
     <main class="container">
       <div class="nav-tabs" id="navTabs">
-        <button type="button" class="nav-tab active" data-panel="staffPanel">Coupon &amp; Plate Lookup</button>
+        <button type="button" class="nav-tab active" data-panel="shiftPanel">My Shift <span id="myDuePill" class="badge flag hidden" style="margin-left:4px;">0</span></button>
+        <button type="button" class="nav-tab" data-panel="staffPanel">Coupon Redemption</button>
         <button type="button" class="nav-tab admin-only hidden" data-panel="dashPanel">Manager Dashboard</button>
         <button type="button" class="nav-tab admin-only hidden" data-panel="followPanel">Callbacks &amp; Flags <span id="alertCountPill" class="badge flag" style="margin-left:4px;">0</span></button>
+        <button type="button" class="nav-tab admin-only hidden" data-panel="taskMgrPanel">Shifts &amp; Tasks <span id="overduePill" class="badge flag hidden" style="margin-left:4px;">0</span></button>
         <button type="button" class="nav-tab admin-only hidden" data-panel="teamPanel">Team Access</button>
       </div>
 
+      <!-- PANEL 0: MY SHIFT (EVERY EMPLOYEE) -->
+      <section id="shiftPanel">
+        <div class="card">
+          <div class="shift-hero">
+            <div>
+              <div class="muted" style="font-weight:800; text-transform:uppercase;">Hi, <span id="shiftHello">there</span></div>
+              <div class="shift-state off" id="shiftState">Not clocked in</div>
+              <div class="muted" id="shiftSince">Clock in when you start so you get your tasks.</div>
+            </div>
+            <button type="button" class="btn btn-ok btn-clock" id="clockBtn">Clock In</button>
+          </div>
+          <div class="alert-box bad hidden" id="shiftErr"></div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-label">My Tasks</div><div class="kpi-val" id="myTotal">0</div><div class="kpi-note">Today</div></div>
+          <div class="kpi green"><div class="kpi-label">Done</div><div class="kpi-val" id="myDone">0</div><div class="kpi-note">Checked off</div></div>
+          <div class="kpi amber"><div class="kpi-label">Next Up</div><div class="kpi-val" id="myNext" style="font-size:20px;">—</div><div class="kpi-note" id="myNextNote">No task due</div></div>
+          <div class="kpi purple"><div class="kpi-label">On Shift</div><div class="kpi-val" id="onShiftCount">0</div><div class="kpi-note">Clocked in now</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">My Tasks Today</h2>
+              <p class="card-sub">Tasks are split evenly between everyone clocked in. Tap the box when a task is done.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="shiftRefreshBtn">Refresh</button>
+          </div>
+          <div id="myTaskList"><div class="muted">Clock in to see your tasks.</div></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head"><h2 class="card-title">On Shift Now</h2></div>
+            <div id="onShiftList" class="muted">Nobody is clocked in.</div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Task Alerts</h2>
+                <p class="card-sub" id="notifSub">Get a phone alert 10 minutes before each task and if one runs late.</p>
+              </div>
+            </div>
+            <div class="row">
+              <button type="button" class="btn btn-primary btn-sm" id="notifBtn">Turn On Alerts</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="goCouponBtn">Redeem a Coupon</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- PANEL 1: STAFF COUPON & LICENSE PLATE LOOKUP -->
-      <section id="staffPanel">
+      <section id="staffPanel" class="hidden">
         <div class="kpi-grid">
           <div class="kpi">
             <div class="kpi-label">Total Codes</div>
@@ -511,6 +596,16 @@
 
       <!-- PANEL 2: MANAGER DASHBOARD -->
       <section id="dashPanel" class="hidden">
+        <div class="card" id="dashShiftCard">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Shift Tasks Today</h2>
+              <p class="card-sub" id="dashShiftSub">Loading...</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="dashOpenTasksBtn">Open Shifts &amp; Tasks</button>
+          </div>
+          <div class="bar-track"><div class="bar-fill" id="dashShiftBar" style="width:0%;"></div></div>
+        </div>
         <div class="kpi-grid">
           <div class="kpi">
             <div class="kpi-label">Survey Responses</div>
@@ -660,9 +755,103 @@
             </table>
           </div>
         </div>
+
+      <!-- PANEL 5: SHIFTS & TASKS (MANAGER) -->
+      <section id="taskMgrPanel" class="hidden">
+        <div class="kpi-grid">
+          <div class="kpi purple"><div class="kpi-label">On Shift</div><div class="kpi-val" id="mOnShift">0</div><div class="kpi-note">Clocked in now</div></div>
+          <div class="kpi green"><div class="kpi-label">Tasks Done</div><div class="kpi-val" id="mDone">0/0</div><div class="kpi-note">Today</div></div>
+          <div class="kpi" style="border-top-color: var(--bad);"><div class="kpi-label">Overdue</div><div class="kpi-val" id="mOverdue" style="color:var(--bad);">0</div><div class="kpi-note">Past due, not done</div></div>
+          <div class="kpi amber"><div class="kpi-label">On Time</div><div class="kpi-val" id="mOnTime">—</div><div class="kpi-note">Done within 30 min of due</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Who's Here</h2>
+              <p class="card-sub">Clocked in on the portal right now.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="mgrRefreshBtn">Refresh</button>
+          </div>
+          <div id="mOnShiftList" class="muted">Nobody is clocked in.</div>
+          <div class="alert-box bad hidden" id="mgrErr"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Today's Tasks</h2>
+              <p class="card-sub">Pick a name to move a task. It stays with that person until they clock out.</p>
+            </div>
+            <select id="mTaskFilter" style="width:auto; padding:7px 10px; font-size:13px;">
+              <option value="all">All</option>
+              <option value="open">Open</option>
+              <option value="overdue">Overdue</option>
+              <option value="done">Done</option>
+            </select>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Due</th><th>Task</th><th>Assigned To</th><th>Status</th></tr></thead>
+              <tbody id="mTaskBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Team Productivity — Last 7 Days</h2>
+              <p class="card-sub">Shifts and hours from clock in, tasks from check-offs.</p>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Employee</th><th>Shifts</th><th>Hours</th><th>Tasks Due</th><th>Done</th><th>On Time</th></tr></thead>
+              <tbody id="mPeopleBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Clock-In Record</h2>
+              <p class="card-sub">Every clock in and out from the last 7 days. The full record is in the Shifts tab of the sheet.</p>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Date</th><th>Employee</th><th>In</th><th>Out</th><th>Hours</th></tr></thead>
+              <tbody id="mShiftBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Shift Task List</h2>
+              <p class="card-sub">Times use a 24-hour clock, separated by commas (for example 9:00, 13:00, 17:00). Changes apply to today's open tasks right away.</p>
+            </div>
+            <div class="row">
+              <button type="button" class="btn btn-secondary btn-sm" id="addTaskRowBtn">+ Add Task</button>
+              <button type="button" class="btn btn-primary btn-sm" id="saveTaskListBtn">Save List</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Task</th><th style="width:34%;">Due Times</th><th>On</th></tr></thead>
+              <tbody id="mTaskListBody"></tbody>
+            </table>
+          </div>
+          <div class="muted" id="taskListMsg" style="margin-top:8px;"></div>
+        </div>
       </section>
     </main>
   </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
 
   <script>
     const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz0TRtIhDxF3oaMuHSMWVMjUg1O55l_dGlBVraowkwD-Q5EJDurXjJGf1Mff2I9bAEL/exec';
@@ -729,6 +918,7 @@
 
     function clearSessionAndLogout(msg = '') {
       stopAutoRefresh();
+      stopShiftLoop();
       sessionToken = null;
       currentUser = null;
       codes = [];
@@ -813,11 +1003,14 @@
       const isAdmin = currentUser.role === 'admin';
       document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
 
+      document.getElementById('shiftHello').textContent = currentUser.name;
+
       if (isAdmin && loginMode === 'admin') switchPanel('dashPanel');
-      else switchPanel('staffPanel');
+      else switchPanel('shiftPanel');
 
       loadLiveCodes();
       startAutoRefresh();
+      startShiftLoop();
       if (isAdmin) fetchLiveUsers();
     }
 
@@ -835,13 +1028,15 @@
     };
 
     function switchPanel(panelId) {
-      ['staffPanel', 'dashPanel', 'followPanel', 'teamPanel'].forEach(id => {
+      ['shiftPanel', 'staffPanel', 'dashPanel', 'followPanel', 'teamPanel', 'taskMgrPanel'].forEach(id => {
         document.getElementById(id).classList.toggle('hidden', id !== panelId);
       });
       document.querySelectorAll('.nav-tab').forEach(t => {
         t.classList.toggle('active', t.dataset.panel === panelId);
       });
       if (sessionToken && panelId !== 'teamPanel' && Date.now() - lastSyncAt > 15000) loadLiveCodes();
+      if (sessionToken && (panelId === 'shiftPanel')) loadShift();
+      if (sessionToken && (panelId === 'taskMgrPanel' || panelId === 'dashPanel') && currentUser && currentUser.role === 'admin') loadManagerTasks();
     }
     document.querySelectorAll('.nav-tab').forEach(t => {
       t.addEventListener('click', () => switchPanel(t.dataset.panel));
@@ -1281,6 +1476,437 @@
       a.download = 'washup_redemptions.csv';
       a.click();
     };
+
+    /* ================= SHIFT TASKS, CLOCK IN, ALERTS ================= */
+    let shiftData = null;
+    let mgrData = null;
+    let shiftTimer = null;
+    let shiftLoading = null;
+    let knownTaskKeys = null;
+    let shiftClockTick = null;
+    const SHIFT_REFRESH_MS = 30000;
+    const ALERT_KEY = 'washup_task_alerts_v1';
+    const REMIND_BEFORE_MIN = 10;
+    const LATE_NUDGE_MIN = 15;
+
+    function fmtTime(iso) {
+      if (!iso) return '—';
+      return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
+    function fmtDay(d) {
+      const [y, m, day] = String(d).split('-').map(Number);
+      return new Date(y, m - 1, day).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    async function taskApi(action, payload = {}) {
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ ...payload, action, token: sessionToken })
+      });
+      const data = await res.json();
+      if (!data || !data.ok) {
+        const err = new Error((data && data.error) || 'Something went wrong.');
+        err.unauthorized = !!(data && data.error && /unauthorized/i.test(data.error));
+        throw err;
+      }
+      return data;
+    }
+
+    function showShiftError(err, elId = 'shiftErr') {
+      const el = document.getElementById(elId);
+      if (!err) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+      if (err.unauthorized) {
+        el.innerHTML = 'Please sign in again to use shift tools. <button type="button" class="btn btn-secondary btn-sm" style="margin-left:6px;" onclick="clearSessionAndLogout()">Sign in again</button>';
+      } else if (/unknown|invalid action|not supported/i.test(err.message)) {
+        el.textContent = 'Shift tools aren\u2019t set up on the sheet script yet.';
+      } else {
+        el.textContent = err.message === 'Failed to fetch' ? 'Connection error. Tap Refresh to try again.' : err.message;
+      }
+      el.classList.remove('hidden');
+    }
+
+    function startShiftLoop() {
+      stopShiftLoop();
+      loadShift();
+      shiftTimer = setInterval(() => {
+        if (!sessionToken) return;
+        loadShift();
+        if (currentUser && currentUser.role === 'admin' && !document.getElementById('taskMgrPanel').classList.contains('hidden')) loadManagerTasks();
+      }, SHIFT_REFRESH_MS);
+      shiftClockTick = setInterval(() => { renderShiftHeader(); checkTaskAlerts(); }, 20000);
+    }
+    function stopShiftLoop() {
+      if (shiftTimer) clearInterval(shiftTimer);
+      if (shiftClockTick) clearInterval(shiftClockTick);
+      shiftTimer = null; shiftClockTick = null; shiftData = null; mgrData = null; knownTaskKeys = null;
+    }
+
+    async function loadShift(action = 'myShift', payload = {}) {
+      if (!sessionToken) return;
+      if (shiftLoading && action === 'myShift') return shiftLoading;
+      const run = (async () => {
+        try {
+          const data = await taskApi(action, payload);
+          const before = knownTaskKeys;
+          shiftData = data;
+          showShiftError(null);
+          const openKeys = new Set(data.myTasks.filter(t => t.status !== 'Done').map(t => t.key));
+          if (before) {
+            const added = data.myTasks.filter(t => t.status !== 'Done' && !before.has(t.key));
+            if (added.length && action === 'myShift') toast(`${added.length} new task${added.length === 1 ? '' : 's'} assigned to you.`, true);
+          }
+          knownTaskKeys = openKeys;
+          renderShift();
+          checkTaskAlerts();
+          if (action !== 'myShift' && currentUser.role === 'admin') loadManagerTasks();
+        } catch (err) {
+          showShiftError(err);
+        }
+      })();
+      if (action === 'myShift') shiftLoading = run;
+      try { await run; } finally { if (action === 'myShift') shiftLoading = null; }
+    }
+
+    function renderShiftHeader() {
+      if (!shiftData) return;
+      const stateEl = document.getElementById('shiftState');
+      const sinceEl = document.getElementById('shiftSince');
+      const btn = document.getElementById('clockBtn');
+      if (shiftData.clockedIn) {
+        const mins = Math.max(0, Math.floor((Date.now() - new Date(shiftData.clockInAt)) / 60000));
+        stateEl.textContent = 'Clocked in';
+        stateEl.className = 'shift-state on';
+        sinceEl.textContent = `Since ${fmtTime(shiftData.clockInAt)} \u00b7 ${Math.floor(mins / 60)}h ${mins % 60}m on shift`;
+        btn.textContent = 'Clock Out';
+        btn.className = 'btn btn-danger btn-clock';
+      } else {
+        stateEl.textContent = 'Not clocked in';
+        stateEl.className = 'shift-state off';
+        sinceEl.textContent = 'Clock in when you start so you get your tasks.';
+        btn.textContent = 'Clock In';
+        btn.className = 'btn btn-ok btn-clock';
+      }
+    }
+
+    function taskRow(t, opts = {}) {
+      const now = Date.now();
+      const due = new Date(t.dueAt).getTime();
+      const done = t.status === 'Done';
+      const overdue = !done && due < now;
+      const soon = !done && !overdue && due - now <= REMIND_BEFORE_MIN * 60000 * 3;
+      const cls = done ? 'done' : overdue ? 'overdue' : soon ? 'soon' : '';
+      const meta = done
+        ? `Done ${fmtTime(t.completedAt)}${t.completedBy ? ' by ' + esc(t.completedBy) : ''}${t.onTime === 'No' ? ' \u00b7 late' : ''}`
+        : `${overdue ? 'Overdue \u00b7 was due' : 'Due'} ${fmtTime(t.dueAt)}`;
+      return `<div class="task-item ${cls}">
+        <button type="button" class="task-check" data-key="${esc(t.key)}" data-done="${done ? 1 : 0}" aria-label="${done ? 'Mark not done' : 'Mark done'}">${done ? '\u2713' : ''}</button>
+        <div style="flex:1;">
+          <div class="task-title">${esc(t.title)}</div>
+          <div class="task-meta">${meta}</div>
+        </div>
+        ${overdue ? '<span class="badge overdue">Overdue</span>' : ''}
+      </div>`;
+    }
+
+    function renderShift() {
+      if (!shiftData) return;
+      renderShiftHeader();
+      const tasks = shiftData.myTasks.slice().sort((a, b) => a.dueAt < b.dueAt ? -1 : 1);
+      const open = tasks.filter(t => t.status !== 'Done');
+      const done = tasks.filter(t => t.status === 'Done');
+      const now = Date.now();
+      const overdue = open.filter(t => new Date(t.dueAt) < now);
+      const upcoming = open.filter(t => new Date(t.dueAt) >= now);
+
+      document.getElementById('myTotal').textContent = tasks.length;
+      document.getElementById('myDone').textContent = done.length;
+      const next = overdue[0] || upcoming[0];
+      document.getElementById('myNext').textContent = next ? fmtTime(next.dueAt) : '\u2014';
+      document.getElementById('myNextNote').textContent = next ? next.title : 'No task due';
+      document.getElementById('onShiftCount').textContent = shiftData.onShift.length;
+
+      const pill = document.getElementById('myDuePill');
+      pill.textContent = overdue.length;
+      pill.classList.toggle('hidden', !overdue.length);
+
+      const listEl = document.getElementById('myTaskList');
+      if (!shiftData.clockedIn && !tasks.length) {
+        listEl.innerHTML = '<div class="muted">Clock in to see your tasks.</div>';
+      } else if (!tasks.length) {
+        listEl.innerHTML = '<div class="muted">No tasks for you right now.</div>';
+      } else {
+        let html = '';
+        if (overdue.length) html += `<div class="task-group-title" style="color:var(--bad);">Overdue (${overdue.length})</div><div class="list">${overdue.map(t => taskRow(t)).join('')}</div>`;
+        if (upcoming.length) html += `<div class="task-group-title">Coming up (${upcoming.length})</div><div class="list">${upcoming.map(t => taskRow(t)).join('')}</div>`;
+        if (done.length) html += `<div class="task-group-title">Done (${done.length})</div><div class="list">${done.map(t => taskRow(t)).join('')}</div>`;
+        listEl.innerHTML = html;
+      }
+
+      document.getElementById('onShiftList').innerHTML = shiftData.onShift.length
+        ? shiftData.onShift.map(p => `<span class="chip">${esc(p.name)} \u00b7 since ${fmtTime(p.clockIn)}</span>`).join('')
+        : '<span class="muted">Nobody is clocked in.</span>';
+    }
+
+    document.getElementById('myTaskList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.task-check');
+      if (!btn) return;
+      btn.disabled = true;
+      unlockSound();
+      await loadShift(btn.dataset.done === '1' ? 'undoTask' : 'completeTask', { key: btn.dataset.key });
+      btn.disabled = false;
+    });
+
+    document.getElementById('clockBtn').onclick = async () => {
+      const btn = document.getElementById('clockBtn');
+      const clockingOut = shiftData && shiftData.clockedIn;
+      if (clockingOut) {
+        const left = shiftData.myTasks.filter(t => t.status !== 'Done').length;
+        if (!confirm(left ? `You have ${left} open task${left === 1 ? '' : 's'}. They'll go to whoever is still on shift. Clock out now?` : 'Clock out now?')) return;
+      }
+      unlockSound();
+      btn.disabled = true;
+      await loadShift(clockingOut ? 'clockOut' : 'clockIn');
+      btn.disabled = false;
+      if (!clockingOut && shiftData && shiftData.clockedIn) {
+        toast(`You're clocked in. You have ${shiftData.myTasks.filter(t => t.status !== 'Done').length} tasks today.`);
+        if ('Notification' in window && Notification.permission === 'default') toast('Turn on alerts so your phone reminds you when a task is due.', false, 'Turn on', enableAlerts);
+      }
+    };
+    document.getElementById('shiftRefreshBtn').onclick = () => loadShift();
+    document.getElementById('goCouponBtn').onclick = () => switchPanel('staffPanel');
+
+    /* ---------- Alerts: phone notifications + in-app pop-up and sound ---------- */
+    let swReg = null;
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register('staff-sw.js').then(r => { swReg = r; }).catch(() => {});
+    }
+    let audioCtx = null;
+    function unlockSound() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (_) {}
+    }
+    function beep() {
+      try {
+        if (!audioCtx) return;
+        [0, 0.25].forEach(offset => {
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+          g.gain.setValueAtTime(0.0001, audioCtx.currentTime + offset);
+          g.gain.exponentialRampToValueAtTime(0.3, audioCtx.currentTime + offset + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + offset + 0.2);
+          o.start(audioCtx.currentTime + offset); o.stop(audioCtx.currentTime + offset + 0.22);
+        });
+      } catch (_) {}
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    }
+    function toast(msg, sound = false, actionLabel = '', actionFn = null) {
+      const wrap = document.getElementById('toastWrap');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.innerHTML = `<span>${esc(msg)}</span>`;
+      if (actionLabel) {
+        const b = document.createElement('button');
+        b.textContent = actionLabel;
+        b.onclick = () => { el.remove(); actionFn && actionFn(); };
+        el.appendChild(b);
+      }
+      const x = document.createElement('button');
+      x.textContent = '\u2715';
+      x.onclick = () => el.remove();
+      el.appendChild(x);
+      wrap.appendChild(el);
+      if (sound) beep();
+      setTimeout(() => el.remove(), 9000);
+    }
+
+    function alertsSent() {
+      try { return JSON.parse(localStorage.getItem(ALERT_KEY) || '{}'); } catch (_) { return {}; }
+    }
+    function markAlert(id) {
+      const sent = alertsSent();
+      sent[id] = Date.now();
+      const cutoff = Date.now() - 2 * 864e5;
+      Object.keys(sent).forEach(k => { if (sent[k] < cutoff) delete sent[k]; });
+      localStorage.setItem(ALERT_KEY, JSON.stringify(sent));
+    }
+    async function phoneNotify(title, body, tag) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+      const opts = { body, tag, icon: 'logo-transparent-6b1f29b6a1ca51.16320290.png', badge: 'logo-transparent-6b1f29b6a1ca51.16320290.png', renotify: true, vibrate: [200, 100, 200] };
+      try {
+        const reg = swReg || (navigator.serviceWorker && await navigator.serviceWorker.getRegistration());
+        if (reg) { await reg.showNotification(title, opts); return true; }
+        new Notification(title, opts); return true;
+      } catch (_) { return false; }
+    }
+    function checkTaskAlerts() {
+      if (!shiftData || !shiftData.clockedIn) return;
+      const sent = alertsSent();
+      const now = Date.now();
+      shiftData.myTasks.filter(t => t.status !== 'Done').forEach(t => {
+        const due = new Date(t.dueAt).getTime();
+        const user = currentUser ? currentUser.username : '';
+        const soonId = `${user}|${t.key}|soon`, lateId = `${user}|${t.key}|late`;
+        if (due - now <= REMIND_BEFORE_MIN * 60000 && due > now && !sent[soonId]) {
+          markAlert(soonId);
+          phoneNotify(`Coming up at ${fmtTime(t.dueAt)}`, t.title, t.key);
+          toast(`Coming up at ${fmtTime(t.dueAt)}: ${t.title}`, true);
+        } else if (now - due >= LATE_NUDGE_MIN * 60000 && now - due < 3 * 3600000 && !sent[lateId]) {
+          markAlert(lateId);
+          markAlert(soonId);
+          phoneNotify('Task overdue', `${t.title} (was due ${fmtTime(t.dueAt)})`, t.key);
+          toast(`Overdue: ${t.title}`, true);
+        }
+      });
+    }
+
+    function renderNotifButton() {
+      const btn = document.getElementById('notifBtn');
+      const sub = document.getElementById('notifSub');
+      if (!('Notification' in window)) {
+        btn.classList.add('hidden');
+        sub.textContent = /iphone|ipad/i.test(navigator.userAgent)
+          ? 'On iPhone, tap Share then Add to Home Screen, open WashUp Staff from there, and turn alerts on.'
+          : 'This browser can\u2019t show phone alerts. You\u2019ll still get a pop-up and sound here.';
+        return;
+      }
+      if (Notification.permission === 'granted') {
+        btn.textContent = 'Alerts On \u2713'; btn.disabled = true; btn.className = 'btn btn-ok btn-sm';
+        sub.textContent = 'You\u2019ll get an alert 10 minutes before each task and if one runs late, while the portal is open on your phone.';
+      } else if (Notification.permission === 'denied') {
+        btn.textContent = 'Alerts Blocked'; btn.disabled = true;
+        sub.textContent = 'Alerts are blocked for this site. Allow notifications for it in your browser settings.';
+      }
+    }
+    async function enableAlerts() {
+      unlockSound();
+      if (!('Notification' in window)) return renderNotifButton();
+      const result = await Notification.requestPermission();
+      renderNotifButton();
+      if (result === 'granted') phoneNotify('Alerts are on', 'You\u2019ll get reminders for your shift tasks.', 'welcome');
+    }
+    document.getElementById('notifBtn').onclick = enableAlerts;
+    renderNotifButton();
+
+    /* ---------- Manager: Shifts & Tasks ---------- */
+    let taskListDraft = null;
+    async function loadManagerTasks(action = 'taskManager', payload = {}) {
+      if (!sessionToken || !currentUser || currentUser.role !== 'admin') return;
+      try {
+        if (action !== 'taskManager') await taskApi(action, payload);
+        mgrData = await taskApi('taskManager');
+        showShiftError(null, 'mgrErr');
+        renderManagerTasks();
+      } catch (err) {
+        showShiftError(err, 'mgrErr');
+        document.getElementById('dashShiftSub').textContent = 'Shift tasks couldn\u2019t load.';
+      }
+    }
+
+    function renderManagerTasks() {
+      if (!mgrData) return;
+      const now = Date.now();
+      const tasks = mgrData.tasks.slice().sort((a, b) => a.dueAt < b.dueAt ? -1 : 1);
+      const done = tasks.filter(t => t.status === 'Done');
+      const overdue = tasks.filter(t => t.status !== 'Done' && new Date(t.dueAt) < now);
+      const onTime = done.filter(t => t.onTime === 'Yes').length;
+
+      document.getElementById('mOnShift').textContent = mgrData.onShift.length;
+      document.getElementById('mDone').textContent = `${done.length}/${tasks.length}`;
+      document.getElementById('mOverdue').textContent = overdue.length;
+      document.getElementById('mOnTime').textContent = done.length ? Math.round(onTime / done.length * 100) + '%' : '\u2014';
+      const pill = document.getElementById('overduePill');
+      pill.textContent = overdue.length; pill.classList.toggle('hidden', !overdue.length);
+
+      const pct = tasks.length ? Math.round(done.length / tasks.length * 100) : 0;
+      document.getElementById('dashShiftBar').style.width = pct + '%';
+      document.getElementById('dashShiftSub').textContent = tasks.length
+        ? `${done.length} of ${tasks.length} done \u00b7 ${overdue.length} overdue \u00b7 ${mgrData.onShift.length} on shift now`
+        : `No shift tasks yet today \u00b7 ${mgrData.onShift.length} on shift now`;
+
+      document.getElementById('mOnShiftList').innerHTML = mgrData.onShift.length
+        ? mgrData.onShift.map(p => {
+            const mine = tasks.filter(t => t.assignedTo === p.username);
+            return `<span class="chip">${esc(p.name)} \u00b7 since ${fmtTime(p.clockIn)} \u00b7 ${mine.filter(t => t.status === 'Done').length}/${mine.length} done</span>`;
+          }).join('')
+        : '<span class="muted">Nobody is clocked in.</span>';
+
+      const filter = document.getElementById('mTaskFilter').value;
+      const shown = tasks.filter(t => {
+        const isOver = t.status !== 'Done' && new Date(t.dueAt) < now;
+        if (filter === 'open') return t.status !== 'Done';
+        if (filter === 'overdue') return isOver;
+        if (filter === 'done') return t.status === 'Done';
+        return true;
+      });
+      const options = mgrData.onShift;
+      document.getElementById('mTaskBody').innerHTML = shown.length ? shown.map(t => {
+        const isOver = t.status !== 'Done' && new Date(t.dueAt) < now;
+        const status = t.status === 'Done'
+          ? `<span class="badge done">Done ${fmtTime(t.completedAt)}</span>${t.onTime === 'No' ? ' <span class="muted">late</span>' : ''}`
+          : isOver ? '<span class="badge overdue">Overdue</span>' : '<span class="badge open">Open</span>';
+        const who = t.status === 'Done'
+          ? esc(t.completedBy || t.assignedName || '\u2014')
+          : `<select data-key="${esc(t.key)}" class="reassignSel">
+              <option value="">${t.assignedTo ? '' : 'Nobody on shift'}</option>
+              ${options.map(p => `<option value="${esc(p.username)}" ${p.username === t.assignedTo ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+            </select>${t.manual ? ' <span class="muted">moved</span>' : ''}`;
+        return `<tr style="${isOver ? 'background:#fffafb;' : ''}"><td>${fmtTime(t.dueAt)}</td><td>${esc(t.title)}</td><td>${who}</td><td>${status}</td></tr>`;
+      }).join('') : '<tr><td colspan="4" class="muted">No tasks to show.</td></tr>';
+
+      document.getElementById('mPeopleBody').innerHTML = mgrData.people.length ? mgrData.people
+        .sort((a, b) => b.done - a.done)
+        .map(p => `<tr><td>${esc(p.name)}</td><td>${p.shifts}</td><td>${p.hours}</td><td>${p.assigned}</td><td>${p.done}</td><td>${p.done ? Math.round(p.onTime / p.done * 100) + '%' : '\u2014'}</td></tr>`).join('')
+        : '<tr><td colspan="6" class="muted">No shifts in the last 7 days.</td></tr>';
+
+      document.getElementById('mShiftBody').innerHTML = mgrData.shifts.length ? mgrData.shifts
+        .map(s => `<tr><td>${esc(fmtDay(s.date))}</td><td>${esc(s.name)}</td><td>${fmtTime(s.clockIn)}</td><td>${s.clockOut ? fmtTime(s.clockOut) : '<span class="badge done">On shift</span>'}</td><td>${s.hours === '' ? '\u2014' : esc(s.hours)}</td></tr>`).join('')
+        : '<tr><td colspan="5" class="muted">No clock-ins yet.</td></tr>';
+
+      if (!taskListDraft) renderTaskListEditor(mgrData.taskList);
+    }
+
+    function renderTaskListEditor(list) {
+      taskListDraft = list.map(t => ({ ...t }));
+      drawTaskListEditor();
+    }
+    function drawTaskListEditor() {
+      document.getElementById('mTaskListBody').innerHTML = taskListDraft.map((t, i) => `<tr>
+        <td><input class="tl-input" data-i="${i}" data-f="title" value="${esc(t.title)}" placeholder="What needs doing" /></td>
+        <td><input class="tl-input" data-i="${i}" data-f="times" value="${esc(t.times)}" placeholder="9:00, 13:00" /></td>
+        <td><input type="checkbox" data-i="${i}" data-f="active" ${t.active ? 'checked' : ''} /></td>
+      </tr>`).join('');
+    }
+    document.getElementById('mTaskListBody').addEventListener('input', (e) => {
+      const el = e.target; const i = Number(el.dataset.i);
+      if (!taskListDraft || isNaN(i)) return;
+      taskListDraft[i][el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value;
+    });
+    document.getElementById('addTaskRowBtn').onclick = () => {
+      if (!taskListDraft) taskListDraft = [];
+      taskListDraft.push({ taskId: '', title: '', times: '', active: true });
+      drawTaskListEditor();
+    };
+    document.getElementById('saveTaskListBtn').onclick = async () => {
+      const msg = document.getElementById('taskListMsg');
+      const bad = taskListDraft.filter(t => t.title.trim() && !/^\s*\d{1,2}:\d{2}(\s*,\s*\d{1,2}:\d{2})*\s*$/.test(t.times));
+      if (bad.length) { msg.textContent = `Check the times for "${bad[0].title}". Use 24-hour times like 9:00, 13:30.`; return; }
+      msg.textContent = 'Saving...';
+      await loadManagerTasks('saveTaskList', { tasks: taskListDraft.filter(t => t.title.trim()) });
+      taskListDraft = null;
+      if (mgrData) renderTaskListEditor(mgrData.taskList);
+      msg.textContent = 'Saved. Today\u2019s tasks were updated.';
+      loadShift();
+    };
+    document.getElementById('mTaskBody').addEventListener('change', (e) => {
+      const sel = e.target.closest('.reassignSel');
+      if (sel) loadManagerTasks('reassignTask', { key: sel.dataset.key, username: sel.value });
+    });
+    document.getElementById('mTaskFilter').onchange = renderManagerTasks;
+    document.getElementById('mgrRefreshBtn').onclick = () => loadManagerTasks();
+    document.getElementById('dashOpenTasksBtn').onclick = () => switchPanel('taskMgrPanel');
 
     // Restore active session token if tab was refreshed
     try {

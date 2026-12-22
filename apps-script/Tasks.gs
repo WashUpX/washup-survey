@@ -1,0 +1,416 @@
+/**
+ * WashUp Express — Shift tasks, clock in / clock out, and task tracking.
+ *
+ * HOW TO ADD THIS TO YOUR APPS SCRIPT (once):
+ *   1. In your existing script, find the line  "function doPost(e) {"  and change it to
+ *      "function doPostCore(e) {". Nothing else in your code changes.
+ *   2. Add a new script file named Tasks and paste this whole file into it. Save.
+ *   3. Deploy > Manage deployments > pencil (Edit) > Version: New version > Deploy.
+ *      (Editing the current deployment keeps the same web app URL the portal uses.)
+ *
+ * The first time someone clocks in, this adds three tabs to the WashUpSurvey sheet:
+ *   Shifts    one row per clock in (who, when in, when out, hours)
+ *   TaskList  the shift task list managers can edit (title, due times, on/off)
+ *   TaskLog   one row per task per day (who it's assigned to, done or not, when)
+ * Your Redemptions and Users tabs are never touched by this file.
+ */
+
+var WU_TZ = 'America/Chicago';
+var WU_SESSION_HOURS = 16;          // how long a portal sign-in can use shift tools
+var WU_ON_TIME_GRACE_MIN = 30;      // a task done within 30 min of its due time counts as on time
+
+var WU_TABS = {
+  Shifts:   ['ShiftId', 'Date', 'Username', 'Name', 'ClockIn', 'ClockOut', 'Hours'],
+  TaskList: ['TaskId', 'Title', 'Times', 'Active'],
+  TaskLog:  ['Key', 'Date', 'TaskId', 'Title', 'DueAt', 'AssignedTo', 'AssignedName', 'Status',
+             'CompletedBy', 'CompletedAt', 'OnTime', 'ManualAssign']
+};
+
+var WU_STARTER_TASKS = [
+  ['T1', 'Opening: turn on equipment and check chemical levels', '7:00'],
+  ['T2', 'Opening: set out signs and check the vacuum area', '7:15'],
+  ['T3', 'Empty trash cans at the vacuums and pay lanes', '9:00, 11:00, 13:00, 15:00, 17:00, 19:00'],
+  ['T4', 'Clean vacuum hoses and nozzles', '10:00, 14:00, 18:00'],
+  ['T5', 'Restock towels', '10:00, 16:00'],
+  ['T6', 'Restock chemicals and air fresheners', '12:00'],
+  ['T7', 'Wipe down pay station and kiosk screens', '9:30, 15:30'],
+  ['T8', 'Sweep the entrance and tunnel exit', '12:30, 18:30'],
+  ['T9', 'Closing: wash towels, clean tunnel floor, shut down equipment', '19:45']
+];
+
+var WU_TEXT_COLS = { ShiftId: 1, Date: 1, Username: 1, TaskId: 1, Times: 1, Key: 1, AssignedTo: 1 };
+
+var WU_TASK_ACTIONS = {
+  myShift: 1, clockIn: 1, clockOut: 1, completeTask: 1, undoTask: 1,
+  taskManager: 1, reassignTask: 1, saveTaskList: 1
+};
+
+/* ------------------------------------------------------------------ */
+/* Web app entry: wraps your existing doPost (renamed to doPostCore).  */
+/* ------------------------------------------------------------------ */
+function doPost(e) {
+  var body = {};
+  try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { body = {}; }
+
+  if (WU_TASK_ACTIONS[body.action]) {
+    return wuJson_(wuHandleTaskAction_(body));
+  }
+
+  var out = doPostCore(e);
+
+  // Remember who each portal sign-in belongs to, so shift tools know who is asking.
+  try {
+    if (body.action === 'login') {
+      var res = JSON.parse(out.getContent());
+      if (res && res.ok && res.token && res.user) wuRememberSession_(res.token, res.user);
+    } else if (body.action === 'logout' && body.token) {
+      PropertiesService.getScriptProperties().deleteProperty('wus_' + body.token);
+    }
+  } catch (err) { /* never block the normal portal */ }
+  return out;
+}
+
+function wuJson_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function wuRememberSession_(token, user) {
+  var props = PropertiesService.getScriptProperties();
+  props.setProperty('wus_' + token, JSON.stringify({
+    username: String(user.username || '').toLowerCase(),
+    name: user.name || user.username,
+    role: user.role === 'admin' ? 'admin' : 'staff',
+    exp: Date.now() + WU_SESSION_HOURS * 3600 * 1000
+  }));
+  // Clear out old sign-ins now and then.
+  if (Math.random() < 0.1) {
+    var all = props.getProperties(), now = Date.now();
+    Object.keys(all).forEach(function (k) {
+      if (k.indexOf('wus_') !== 0) return;
+      try { if (JSON.parse(all[k]).exp < now) props.deleteProperty(k); } catch (e2) { props.deleteProperty(k); }
+    });
+  }
+}
+
+function wuSessionUser_(token) {
+  if (!token) return null;
+  var raw = PropertiesService.getScriptProperties().getProperty('wus_' + token);
+  if (!raw) return null;
+  try {
+    var s = JSON.parse(raw);
+    if (s.exp < Date.now()) return null;
+    return s;
+  } catch (e) { return null; }
+}
+
+function wuHandleTaskAction_(body) {
+  var user = wuSessionUser_(body.token);
+  if (!user) return { ok: false, error: 'Unauthorized: please sign in again.' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var db = wuOpen_();
+    var now = new Date();
+    var today = Utilities.formatDate(now, WU_TZ, 'yyyy-MM-dd');
+    wuEnsureToday_(db, today);
+
+    switch (body.action) {
+      case 'clockIn':
+        if (!wuOpenShift_(db, user.username, today)) {
+          db.Shifts.append([Utilities.getUuid().slice(0, 8), today, user.username, user.name, now, '', '']);
+          wuAssign_(db, today, now);
+        }
+        break;
+      case 'clockOut':
+        var sh = wuOpenShift_(db, user.username, today);
+        if (sh) {
+          var hours = Math.round((now - new Date(sh.ClockIn)) / 36e5 * 100) / 100;
+          db.Shifts.update(sh._row, { ClockOut: now, Hours: hours });
+          wuAssign_(db, today, now);
+        }
+        break;
+      case 'completeTask':
+      case 'undoTask':
+        var t = db.TaskLog.find(function (r) { return r.Key === body.key && r.Date === today; });
+        if (!t) return { ok: false, error: 'Task not found.' };
+        if (user.role !== 'admin' && t.AssignedTo !== user.username && body.action === 'undoTask') {
+          return { ok: false, error: 'Only the person who checked it off or a manager can undo it.' };
+        }
+        if (body.action === 'completeTask') {
+          var onTime = (now - new Date(t.DueAt)) <= WU_ON_TIME_GRACE_MIN * 60000;
+          db.TaskLog.update(t._row, { Status: 'Done', CompletedBy: user.name, CompletedAt: now, OnTime: onTime ? 'Yes' : 'No' });
+        } else {
+          db.TaskLog.update(t._row, { Status: 'Open', CompletedBy: '', CompletedAt: '', OnTime: '' });
+        }
+        break;
+      case 'reassignTask':
+        if (user.role !== 'admin') return { ok: false, error: 'Managers only.' };
+        var rt = db.TaskLog.find(function (r) { return r.Key === body.key && r.Date === today; });
+        if (!rt) return { ok: false, error: 'Task not found.' };
+        var who = wuOpenShift_(db, body.username, today);
+        db.TaskLog.update(rt._row, {
+          AssignedTo: who ? who.Username : '', AssignedName: who ? who.Name : '',
+          ManualAssign: who ? 'Yes' : ''
+        });
+        if (!who) wuAssign_(db, today, now);
+        break;
+      case 'saveTaskList':
+        if (user.role !== 'admin') return { ok: false, error: 'Managers only.' };
+        wuSaveTaskList_(db, body.tasks || []);
+        wuEnsureToday_(db, today);
+        wuAssign_(db, today, now);
+        break;
+    }
+
+    if (body.action === 'taskManager') {
+      if (user.role !== 'admin') return { ok: false, error: 'Managers only.' };
+      return wuManagerView_(db, today, now);
+    }
+    return wuMyView_(db, user, today, now);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Views                                                               */
+/* ------------------------------------------------------------------ */
+function wuTaskOut_(r, now) {
+  var due = new Date(r.DueAt);
+  return {
+    key: r.Key, taskId: r.TaskId, title: r.Title, dueAt: due.toISOString(),
+    assignedTo: r.AssignedTo, assignedName: r.AssignedName, status: r.Status,
+    completedBy: r.CompletedBy, completedAt: r.CompletedAt ? new Date(r.CompletedAt).toISOString() : '',
+    onTime: r.OnTime, manual: r.ManualAssign === 'Yes',
+    overdue: r.Status !== 'Done' && due < now
+  };
+}
+
+function wuOnShift_(db, today) {
+  return db.Shifts.rows().filter(function (s) { return s.Date === today && !s.ClockOut; })
+    .map(function (s) { return { username: s.Username, name: s.Name, clockIn: new Date(s.ClockIn).toISOString() }; });
+}
+
+function wuMyView_(db, user, today, now) {
+  var mine = wuOpenShift_(db, user.username, today);
+  var tasks = db.TaskLog.rows().filter(function (r) { return r.Date === today; });
+  return {
+    ok: true,
+    serverTime: now.toISOString(),
+    me: { username: user.username, name: user.name, role: user.role },
+    clockedIn: !!mine,
+    clockInAt: mine ? new Date(mine.ClockIn).toISOString() : '',
+    onShift: wuOnShift_(db, today),
+    myTasks: tasks.filter(function (r) { return r.AssignedTo === user.username || (r.Status === 'Done' && r.CompletedBy === user.name); })
+      .map(function (r) { return wuTaskOut_(r, now); }),
+    unassigned: tasks.filter(function (r) { return !r.AssignedTo && r.Status !== 'Done'; }).length
+  };
+}
+
+function wuManagerView_(db, today, now) {
+  var tasks = db.TaskLog.rows().filter(function (r) { return r.Date === today; }).map(function (r) { return wuTaskOut_(r, now); });
+  // Last 7 days, per person.
+  var since = new Date(now.getTime() - 7 * 864e5);
+  var sinceStr = Utilities.formatDate(since, WU_TZ, 'yyyy-MM-dd');
+  var people = {};
+  db.Shifts.rows().forEach(function (s) {
+    if (s.Date < sinceStr) return;
+    var p = people[s.Username] = people[s.Username] || { username: s.Username, name: s.Name, shifts: 0, hours: 0, assigned: 0, done: 0, onTime: 0 };
+    p.shifts += 1;
+    p.hours += Number(s.Hours) || (s.ClockOut ? 0 : Math.max(0, (now - new Date(s.ClockIn)) / 36e5));
+  });
+  db.TaskLog.rows().forEach(function (r) {
+    if (r.Date < sinceStr) return;
+    if (r.AssignedTo) {
+      var p = people[r.AssignedTo] = people[r.AssignedTo] || { username: r.AssignedTo, name: r.AssignedName, shifts: 0, hours: 0, assigned: 0, done: 0, onTime: 0 };
+      if (r.Date < today || r.Status === 'Done' || new Date(r.DueAt) < now) p.assigned += 1;
+      if (r.Status === 'Done') { p.done += 1; if (r.OnTime === 'Yes') p.onTime += 1; }
+    }
+  });
+  var shifts = db.Shifts.rows().filter(function (s) { return s.Date >= sinceStr; }).map(function (s) {
+    return { date: s.Date, username: s.Username, name: s.Name,
+      clockIn: new Date(s.ClockIn).toISOString(), clockOut: s.ClockOut ? new Date(s.ClockOut).toISOString() : '',
+      hours: Number(s.Hours) || '' };
+  }).reverse();
+  return {
+    ok: true,
+    serverTime: now.toISOString(),
+    onShift: wuOnShift_(db, today),
+    tasks: tasks,
+    people: Object.keys(people).map(function (k) {
+      var p = people[k]; p.hours = Math.round(p.hours * 10) / 10; return p;
+    }),
+    shifts: shifts.slice(0, 60),
+    taskList: db.TaskList.rows().map(function (t) {
+      return { taskId: t.TaskId, title: t.Title, times: String(t.Times), active: String(t.Active) !== 'No' };
+    })
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Task generation and the even split                                  */
+/* ------------------------------------------------------------------ */
+function wuParseTimes_(times) {
+  return String(times || '').split(',').map(function (s) { return s.trim(); })
+    .filter(function (s) { return /^\d{1,2}:\d{2}$/.test(s); });
+}
+
+// Builds today's TaskLog rows from TaskList, once per task and time.
+function wuEnsureToday_(db, today) {
+  var existing = {};
+  db.TaskLog.rows().forEach(function (r) { if (r.Date === today) existing[r.Key] = true; });
+  db.TaskList.rows().forEach(function (t) {
+    if (String(t.Active) === 'No') return;
+    wuParseTimes_(t.Times).forEach(function (hm) {
+      var key = today + '|' + t.TaskId + '|' + hm;
+      if (existing[key]) return;
+      var parts = hm.split(':');
+      var due = wuLocalDate_(today, Number(parts[0]), Number(parts[1]));
+      db.TaskLog.append([key, today, t.TaskId, t.Title, due, '', '', 'Open', '', '', '', '']);
+      existing[key] = true;
+    });
+  });
+}
+
+// A Date for HH:MM on yyyy-MM-dd in the car wash's time zone.
+function wuLocalDate_(day, h, m) {
+  var guess = new Date(day + 'T' + ('0' + h).slice(-2) + ':' + ('0' + m).slice(-2) + ':00Z');
+  var shown = Utilities.formatDate(guess, WU_TZ, 'HH:mm');
+  var diffMin = (Number(shown.slice(0, 2)) * 60 + Number(shown.slice(3))) - (h * 60 + m);
+  if (diffMin > 720) diffMin -= 1440;
+  if (diffMin < -720) diffMin += 1440;
+  return new Date(guess.getTime() - diffMin * 60000);
+}
+
+// Splits every open task for today evenly across whoever is clocked in.
+// Manager picks stay put while that person is still on shift.
+function wuAssign_(db, today, now) {
+  var onShift = wuOnShift_(db, today);
+  var names = {};
+  onShift.forEach(function (p) { names[p.username] = p.name; });
+  var open = db.TaskLog.rows().filter(function (r) { return r.Date === today && r.Status !== 'Done'; })
+    .sort(function (a, b) { return new Date(a.DueAt) - new Date(b.DueAt) || (a.Key < b.Key ? -1 : 1); });
+
+  var load = {};
+  onShift.forEach(function (p) { load[p.username] = 0; });
+  var toSplit = [];
+  open.forEach(function (r) {
+    if (r.ManualAssign === 'Yes' && names[r.AssignedTo]) load[r.AssignedTo] += 1;
+    else toSplit.push(r);
+  });
+
+  // Earliest clock-in first, so ties go the same way every time.
+  var order = onShift.slice().sort(function (a, b) { return a.clockIn < b.clockIn ? -1 : 1; })
+    .map(function (p) { return p.username; });
+
+  toSplit.forEach(function (r) {
+    var pick = '';
+    if (order.length) {
+      // Keep the current person if they're still on shift and not ahead of everyone else.
+      var min = Math.min.apply(null, order.map(function (u) { return load[u]; }));
+      if (names[r.AssignedTo] && load[r.AssignedTo] === min) pick = r.AssignedTo;
+      else pick = order.filter(function (u) { return load[u] === min; })[0];
+      load[pick] += 1;
+    }
+    if (pick !== r.AssignedTo || r.ManualAssign) {
+      db.TaskLog.update(r._row, { AssignedTo: pick, AssignedName: pick ? names[pick] : '', ManualAssign: '' });
+    }
+  });
+}
+
+function wuSaveTaskList_(db, tasks) {
+  var rows = db.TaskList.rows();
+  var byId = {};
+  rows.forEach(function (r) { byId[r.TaskId] = r; });
+  var maxId = 0;
+  rows.forEach(function (r) { var n = Number(String(r.TaskId).replace(/\D/g, '')); if (n > maxId) maxId = n; });
+  tasks.forEach(function (t) {
+    var title = String(t.title || '').trim().slice(0, 120);
+    var times = wuParseTimes_(t.times).join(', ');
+    if (!title || !times) return;
+    var active = t.active === false ? 'No' : 'Yes';
+    if (t.taskId && byId[t.taskId]) {
+      db.TaskList.update(byId[t.taskId]._row, { Title: title, Times: times, Active: active });
+    } else {
+      maxId += 1;
+      db.TaskList.append(['T' + maxId, title, times, active]);
+    }
+  });
+  // A task turned off drops its open, unfinished rows for today.
+  var today = Utilities.formatDate(new Date(), WU_TZ, 'yyyy-MM-dd');
+  var off = {};
+  db.TaskList.rows().forEach(function (r) { if (String(r.Active) === 'No') off[r.TaskId] = true; });
+  var removeRows = db.TaskLog.rows().filter(function (r) { return r.Date === today && off[r.TaskId] && r.Status !== 'Done'; })
+    .map(function (r) { return r._row; }).sort(function (a, b) { return b - a; });
+  removeRows.forEach(function (n) { db.TaskLog.deleteRow(n); });
+}
+
+function wuOpenShift_(db, username, today) {
+  username = String(username || '').toLowerCase();
+  return db.Shifts.find(function (s) { return s.Date === today && s.Username === username && !s.ClockOut; });
+}
+
+/* ------------------------------------------------------------------ */
+/* Small sheet helper                                                  */
+/* ------------------------------------------------------------------ */
+function wuOpen_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var db = {};
+  Object.keys(WU_TABS).forEach(function (name) {
+    var sh = ss.getSheetByName(name);
+    if (!sh) {
+      sh = ss.insertSheet(name);
+      sh.getRange(1, 1, 1, WU_TABS[name].length).setValues([WU_TABS[name]]).setFontWeight('bold');
+      sh.setFrozenRows(1);
+      if (name === 'TaskList') {
+        var rng = sh.getRange(2, 1, WU_STARTER_TASKS.length, 4);
+        rng.setNumberFormat('@');
+        rng.setValues(WU_STARTER_TASKS.map(function (t) { return [t[0], t[1], t[2], 'Yes']; }));
+      }
+    }
+    db[name] = wuTable_(sh, WU_TABS[name]);
+  });
+  return db;
+}
+
+function wuTable_(sh, headers) {
+  var cache = null;
+  function load() {
+    if (cache) return cache;
+    var last = sh.getLastRow();
+    var values = last > 1 ? sh.getRange(2, 1, last - 1, headers.length).getValues() : [];
+    cache = values.map(function (v, i) {
+      var o = { _row: i + 2 };
+      headers.forEach(function (h, j) {
+        var val = v[j];
+        if (h === 'Date' && val instanceof Date) val = Utilities.formatDate(val, WU_TZ, 'yyyy-MM-dd');
+        if (h === 'Times' && val instanceof Date) val = Utilities.formatDate(val, WU_TZ, 'H:mm');
+        if ((h === 'Username' || h === 'AssignedTo') && val) val = String(val).toLowerCase();
+        o[h] = val;
+      });
+      return o;
+    });
+    return cache;
+  }
+  return {
+    rows: function () { return load().filter(function (r) { return !r._deleted; }); },
+    find: function (fn) { return this.rows().filter(fn)[0] || null; },
+    append: function (arr) {
+      var row = Math.max(sh.getLastRow(), 1) + 1;
+      var rng = sh.getRange(row, 1, 1, headers.length);
+      // Keep dates, task times and ids as plain text so Sheets doesn't reformat them.
+      rng.setNumberFormats([headers.map(function (h) { return WU_TEXT_COLS[h] ? '@' : 'General'; })]);
+      rng.setValues([arr]);
+      cache = null;
+    },
+    update: function (row, fields) {
+      Object.keys(fields).forEach(function (k) {
+        var col = headers.indexOf(k);
+        if (col >= 0) sh.getRange(row, col + 1).setValue(fields[k]);
+      });
+      var r = load().filter(function (x) { return x._row === row; })[0];
+      if (r) Object.keys(fields).forEach(function (k) { r[k] = fields[k]; });
+    },
+    deleteRow: function (row) { sh.deleteRow(row); cache = null; }
+  };
+}

@@ -1,0 +1,13 @@
+{
+  "name": "WashUp Express Staff",
+  "short_name": "WashUp Staff",
+  "start_url": "./staff.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0077cc",
+  "icons": [
+    { "src": "logo-transparent-6b1f29b6a1ca51.16320290.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "logo-transparent-6b1f29b6a1ca51.16320290.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
