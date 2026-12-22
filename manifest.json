@@ -1,0 +1,20 @@
+{
+  "name": "WashUp Express Coupon",
+  "short_name": "WashUp",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#0057b8",
+  "icons": [
+    {
+      "src": "logo-transparent-6b1f29b6a1ca51.16320290.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "logo-transparent-6b1f29b6a1ca51.16320290.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
