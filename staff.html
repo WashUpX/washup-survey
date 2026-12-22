@@ -410,7 +410,7 @@
           <span class="brand-title">WashUp Operations</span>
         </div>
         <div class="row">
-          <span class="sync-pill warn" id="syncStatus">Connecting...</span>
+          <button type="button" class="sync-pill warn" id="syncStatus" title="Tap to refresh now" style="border:0;cursor:pointer;font:inherit;">Connecting...</button>
           <span class="user-pill">
             <span id="activeUserLabel">User</span>
             <span class="role-badge" id="activeRoleBadge">STAFF</span>
@@ -673,6 +673,49 @@
     let loginMode = 'staff';
     let sessionToken = null;
     let currentUser = null;
+    let lastSyncAt = 0;
+    let codesLoadPromise = null;
+    let autoRefreshTimer = null;
+    const AUTO_REFRESH_MS = 60000;
+
+    // The sheet script may send fields as "RateQuality", "NPS", "nPS", "Contact Info", etc.
+    // Map every record onto the names the portal uses, so no part of the dashboard goes blank.
+    const FIELD_ALIASES = {
+      code: ['code'], submittedAt: ['submittedat', 'timestamp'], washTier: ['washtier'],
+      status: ['status'], expires: ['expires'], redeemedBy: ['redeemedby'], redeemedAt: ['redeemedat'],
+      licensePlate: ['licenseplate', 'plate'], language: ['language'], isMember: ['ismember'],
+      objection: ['objection'], loyalty: ['loyaltyinterest', 'loyalty'], detailPref: ['detailpref'],
+      detailReason: ['detailreason'], detailServices: ['detailservices'], detailPrices: ['detailprices'],
+      rateQuality: ['ratequality'], rateFriendly: ['ratefriendly'], rateWait: ['ratewait'],
+      nps: ['nps'], comments: ['comments', 'comment'], source: ['source'],
+      callback: ['callback'], contactInfo: ['contactinfo', 'contact']
+    };
+    function normalizeRecord(raw) {
+      const rec = Object.assign({}, raw || {});
+      const lower = {};
+      Object.keys(rec).forEach(k => { lower[String(k).toLowerCase().replace(/[^a-z0-9]/g, '')] = rec[k]; });
+      Object.entries(FIELD_ALIASES).forEach(([name, keys]) => {
+        if (rec[name] !== undefined && rec[name] !== null && rec[name] !== '') return;
+        for (const k of keys) {
+          if (lower[k] !== undefined && lower[k] !== null && lower[k] !== '') { rec[name] = lower[k]; return; }
+        }
+      });
+      return rec;
+    }
+
+    function startAutoRefresh() {
+      stopAutoRefresh();
+      autoRefreshTimer = setInterval(() => {
+        if (sessionToken && !document.hidden) loadLiveCodes();
+      }, AUTO_REFRESH_MS);
+    }
+    function stopAutoRefresh() {
+      if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+      autoRefreshTimer = null;
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && sessionToken && Date.now() - lastSyncAt > 15000) loadLiveCodes();
+    });
 
     // Strict HTML escaping to prevent XSS
     function esc(val) {
@@ -685,6 +728,7 @@
     }
 
     function clearSessionAndLogout(msg = '') {
+      stopAutoRefresh();
       sessionToken = null;
       currentUser = null;
       codes = [];
@@ -773,6 +817,7 @@
       else switchPanel('staffPanel');
 
       loadLiveCodes();
+      startAutoRefresh();
       if (isAdmin) fetchLiveUsers();
     }
 
@@ -796,6 +841,7 @@
       document.querySelectorAll('.nav-tab').forEach(t => {
         t.classList.toggle('active', t.dataset.panel === panelId);
       });
+      if (sessionToken && panelId !== 'teamPanel' && Date.now() - lastSyncAt > 15000) loadLiveCodes();
     }
     document.querySelectorAll('.nav-tab').forEach(t => {
       t.addEventListener('click', () => switchPanel(t.dataset.panel));
@@ -831,7 +877,18 @@
       ) || null;
     }
 
-    async function loadLiveCodes() {
+    // Auto refreshes share a load already under way; after a redeem or undo, force waits for it and loads again.
+    async function loadLiveCodes(force = false) {
+      if (!sessionToken) return;
+      if (codesLoadPromise) {
+        if (!force) return codesLoadPromise;
+        try { await codesLoadPromise; } catch (_) {}
+      }
+      codesLoadPromise = fetchLiveCodes();
+      try { await codesLoadPromise; } finally { codesLoadPromise = null; }
+    }
+
+    async function fetchLiveCodes() {
       syncStatus.textContent = 'Syncing...';
       syncStatus.classList.add('warn');
       try {
@@ -842,15 +899,17 @@
           return;
         }
         if (!data.ok) throw new Error(data.error || 'Fetch failed');
-        codes = (data.codes || []).slice().reverse();
-        syncStatus.textContent = 'Securely synced';
+        codes = (data.codes || []).map(normalizeRecord).slice().reverse();
+        lastSyncAt = Date.now();
+        syncStatus.textContent = 'Synced ' + new Date(lastSyncAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' \u21bb';
         syncStatus.classList.remove('warn');
       } catch (_) {
-        syncStatus.textContent = 'Connection error';
+        syncStatus.textContent = 'Connection error \u2013 tap to retry';
         syncStatus.classList.add('warn');
       }
       renderAll();
     }
+    syncStatus.addEventListener('click', () => loadLiveCodes());
 
     async function fetchLiveUsers() {
       try {
@@ -900,7 +959,7 @@
         return;
       }
       if (!data.ok) throw new Error(data.error || 'Update failed');
-      await loadLiveCodes();
+      await loadLiveCodes(true);
       showResult(code, licensePlate);
     }
 
