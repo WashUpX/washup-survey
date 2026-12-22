@@ -671,10 +671,7 @@
         badge.textContent = lang === 'en' ? 'Saved locally (offline)' : 'Guardado localmente (sin conexión)';
         badge.classList.add('warn');
       }
-
-      document.getElementById('codeDisplay').textContent = code;
-      form.classList.add('hidden');
-      document.getElementById('confirmCard').classList.remove('hidden');
+showSavedCoupon(code);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       btn.disabled = false;
       btn.textContent = lang === 'en' ? enSnapshot.submit : dict.es.submit;
