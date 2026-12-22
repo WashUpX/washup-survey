@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="logo-transparent-6b1f29b6a1ca51.16320290.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="WashUp" />
+<meta name="theme-color" content="#0057b8" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WashUp Express — Customer Feedback &amp; Free Upgrade</title>
@@ -211,7 +216,7 @@
       font-weight: 600;
       background: #e6f6ef;
       color: #0b6e4f;
-    }
+    }      
     .sync-badge.warn { background: #fff4e5; color: #9a5b00; }
     .secondary-btn {
       width: 100%;
@@ -416,6 +421,17 @@
         <div class="code-val" id="codeDisplay">WU-XXXX-27</div>
         <div class="sync-badge" id="syncBadge">Saved live to WashUp Express sheet</div>
       </div>
+      <div id="liveStatusPill" style="display:inline-block;padding:6px 14px;border-radius:999px;font-weight:700;font-size:0.88rem;margin:8px 0 4px;background:#e6f7ef;color:#0d8a55;">
+  Valid &amp; Unused
+</div>
+<div id="liveStatusMeta" style="font-size:0.85rem;color:#5a6577;margin-bottom:10px;"></div>
+
+<button type="button" id="addHomeBtn" class="submit-btn" style="margin-top:8px;">
+  Add Coupon to Home Screen
+</button>
+<div id="iosTip" class="hidden" style="margin-top:10px;padding:12px;border-radius:10px;background:#eef5fc;border:1px solid #0057b8;font-size:0.88rem;color:#003e85;">
+  <strong>On iPhone/iPad (Safari):</strong> Tap the <strong>Share</strong> button (<span style="font-size:1.1em;">⎋</span>) at the bottom of your screen, then scroll down and tap <strong>"Add to Home Screen"</strong>. Your code will stay saved there and update automatically when redeemed!
+</div>
       <button type="button" class="submit-btn" id="copyBtn" data-i18n="copy">Copy Code</button>
       <button type="button" class="secondary-btn" id="shareBtn" data-i18n="share">Share Survey Link</button>
     </div>
@@ -423,7 +439,7 @@
 
   <script>
     const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz0TRtIhDxF3oaMuHSMWVMjUg1O55l_dGlBVraowkwD-Q5EJDurXjJGf1Mff2I9bAEL/exec';
-    const SHARE_URL = 'https://whozdashyt1.github.io/washup-survey/';
+    const SHARE_URL = 'https://washupx.github.io/washup-survey/';
     const EXPIRES_DATE = '1/15/2027';
     const LOCAL_KEY = 'washup_codes_backup_v1';
 
