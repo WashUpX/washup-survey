@@ -709,6 +709,82 @@
         }
       }
     });
+    const SAVED_CODE_KEY = "washup_saved_coupon_v1";
+let deferredInstallPrompt = null;
+
+// Capture Android Chrome install prompt
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
+
+function showSavedCoupon(code) {
+  document.getElementById("codeDisplay").textContent = code;
+  form.classList.add("hidden");
+  document.getElementById("confirmCard").classList.remove("hidden");
+  localStorage.setItem(SAVED_CODE_KEY, code);
+
+  // Put code in URL so "Add to Home Screen" always remembers it
+  const url = new URL(window.location.href);
+  url.searchParams.set("code", code);
+  window.history.replaceState({}, "", url.toString());
+
+  checkCouponStatus(code);
+}
+
+async function checkCouponStatus(code) {
+  const pill = document.getElementById("liveStatusPill");
+  const meta = document.getElementById("liveStatusMeta");
+  const box = document.querySelector(".code-box");
+  if (!pill || !code) return;
+
+  try {
+    const res = await fetch(`${SCRIPT_URL}?action=checkStatus&code=${encodeURIComponent(code)}&t=${Date.now()}`);
+    const data = await res.json();
+    if (!data || !data.ok) return;
+
+    if (String(data.status).toLowerCase() === "redeemed") {
+      pill.textContent = "Redeemed ✓";
+      pill.style.background = "#fef3c7";
+      pill.style.color = "#b45309";
+      box.style.background = "#fffbeb";
+      box.style.borderColor = "#d97706";
+      const when = data.redeemedAt ? new Date(data.redeemedAt).toLocaleString() : "";
+      meta.textContent = when ? `Used on ${when}` : "This coupon has already been redeemed.";
+    } else {
+      pill.textContent = "Valid & Unused";
+      pill.style.background = "#e6f7ef";
+      pill.style.color = "#0d8a55";
+      box.style.background = "#f0faf5";
+      box.style.borderColor = "#0d8a55";
+      meta.textContent = data.expires ? `Expires ${data.expires}` : "";
+    }
+  } catch (_) {
+    meta.textContent = "Saved on this device (connect to refresh status).";
+  }
+}
+
+// Add to Home Screen button click
+document.getElementById("addHomeBtn").addEventListener("click", async () => {
+  const iosTip = document.getElementById("iosTip");
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+  } else {
+    iosTip.classList.toggle("hidden");
+  }
+});
+
+// Auto-open saved coupon if launched from Home Screen or ?code= link
+(function restoreCouponOnLoad() {
+  const params = new URLSearchParams(window.location.search);
+  const urlCode = params.get("code");
+  const savedCode = urlCode || localStorage.getItem(SAVED_CODE_KEY);
+  if (savedCode && /^WU-[A-Z0-9]{4}/i.test(savedCode)) {
+    showSavedCoupon(savedCode.toUpperCase());
+  }
+})();
   </script>
 </body>
 </html>
