@@ -1504,7 +1504,8 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ ...payload, action, token: sessionToken })
       });
-      const data = await res.json();
+      let data;
+      try { data = await res.json(); } catch (_) { data = { ok: false, error: 'unknown action' }; }
       if (!data || !data.ok) {
         const err = new Error((data && data.error) || 'Something went wrong.');
         err.unauthorized = !!(data && data.error && /unauthorized/i.test(data.error));
@@ -1518,7 +1519,7 @@
       if (!err) { el.classList.add('hidden'); el.innerHTML = ''; return; }
       if (err.unauthorized) {
         el.innerHTML = 'Please sign in again to use shift tools. <button type="button" class="btn btn-secondary btn-sm" style="margin-left:6px;" onclick="clearSessionAndLogout()">Sign in again</button>';
-      } else if (/unknown|invalid action|not supported/i.test(err.message)) {
+      } else if (/unknown|invalid|not supported|no action|doPostCore/i.test(err.message)) {
         el.textContent = 'Shift tools aren\u2019t set up on the sheet script yet.';
       } else {
         el.textContent = err.message === 'Failed to fetch' ? 'Connection error. Tap Refresh to try again.' : err.message;
