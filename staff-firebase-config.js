@@ -9,5 +9,5 @@ window.WASHUP_FIREBASE = {
   storageBucket: "washupx-staff.firebasestorage.app",
   messagingSenderId: "218752856926",
   appId: "1:218752856926:web:880f5865bbf119b17595cf",
-  vapidKey: ''   // Cloud Messaging > Web Push certificates > Key pair
+  vapidKey: 'BOzFW3urp6xR5r2StjCWYdzWdfN8aeeMcA3R5wlDQlZncpkKF2Wp-opHhivxfCa9aUloNWyHdxqxq1u9egsnLD8'   // Cloud Messaging > Web Push certificates > Key pair
 };
