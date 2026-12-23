@@ -6,10 +6,10 @@
  * so nothing in your existing script changes. No passwords or private keys are stored here:
  * it sends as your own Google account.
  *
- * Fill in the two values below, then follow the setup steps you were given.
+ * Follow the setup steps you were given; the settings below are already filled in.
  */
 var PUSH_SHEET_ID = '1mQkPa1u50qARERe23VWHqhv1EOZeCra-2dhZDlyCR6Y'; // WashUpSurvey sheet
-var PUSH_FIREBASE_PROJECT_ID = 'PASTE-YOUR-FIREBASE-PROJECT-ID';
+var PUSH_FIREBASE_PROJECT_ID = 'washupx-staff';
 var PUSH_PORTAL_URL = 'https://washupx.github.io/washup-survey/staff.html';
 
 var PUSH_TZ = 'America/Chicago';
