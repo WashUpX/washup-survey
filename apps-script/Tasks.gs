@@ -8,10 +8,11 @@
  *   3. Deploy > Manage deployments > pencil (Edit) > Version: New version > Deploy.
  *      (Editing the current deployment keeps the same web app URL the portal uses.)
  *
- * The first time someone clocks in, this adds three tabs to the WashUpSurvey sheet:
+ * The first time someone clocks in, this adds these tabs to the WashUpSurvey sheet:
  *   Shifts    one row per clock in (who, when in, when out, hours)
  *   TaskList  the shift task list managers can edit (title, due times, on/off)
  *   TaskLog   one row per task per day (who it's assigned to, done or not, when)
+ *   PushTokens  the phones that turned on alerts (read by the separate WashUp Push script)
  * Your Redemptions and Users tabs are never touched by this file.
  */
 
@@ -23,7 +24,8 @@ var WU_TABS = {
   Shifts:   ['ShiftId', 'Date', 'Username', 'Name', 'ClockIn', 'ClockOut', 'Hours'],
   TaskList: ['TaskId', 'Title', 'Times', 'Active'],
   TaskLog:  ['Key', 'Date', 'TaskId', 'Title', 'DueAt', 'AssignedTo', 'AssignedName', 'Status',
-             'CompletedBy', 'CompletedAt', 'OnTime', 'ManualAssign']
+             'CompletedBy', 'CompletedAt', 'OnTime', 'ManualAssign'],
+  PushTokens: ['Username', 'Token', 'UpdatedAt']
 };
 
 var WU_STARTER_TASKS = [
@@ -38,11 +40,11 @@ var WU_STARTER_TASKS = [
   ['T9', 'Closing: wash towels, clean tunnel floor, shut down equipment', '19:45']
 ];
 
-var WU_TEXT_COLS = { ShiftId: 1, Date: 1, Username: 1, TaskId: 1, Times: 1, Key: 1, AssignedTo: 1 };
+var WU_TEXT_COLS = { ShiftId: 1, Date: 1, Username: 1, TaskId: 1, Times: 1, Key: 1, AssignedTo: 1, Token: 1 };
 
 var WU_TASK_ACTIONS = {
   myShift: 1, clockIn: 1, clockOut: 1, completeTask: 1, undoTask: 1,
-  taskManager: 1, reassignTask: 1, saveTaskList: 1
+  taskManager: 1, reassignTask: 1, saveTaskList: 1, registerPush: 1
 };
 
 /* ------------------------------------------------------------------ */
@@ -153,6 +155,15 @@ function wuHandleTaskAction_(body) {
           ManualAssign: who ? 'Yes' : ''
         });
         if (!who) wuAssign_(db, today, now);
+        break;
+      case 'registerPush':
+        // A phone's push address for alerts. The WashUp Push script reads these.
+        var tok = String(body.fcmToken || '').slice(0, 400);
+        if (tok) {
+          var existing = db.PushTokens.find(function (r) { return r.Token === tok; });
+          if (existing) db.PushTokens.update(existing._row, { Username: user.username, UpdatedAt: now });
+          else db.PushTokens.append([user.username, tok, now]);
+        }
         break;
       case 'saveTaskList':
         if (user.role !== 'admin') return { ok: false, error: 'Managers only.' };

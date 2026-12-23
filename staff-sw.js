@@ -13,13 +13,17 @@ self.addEventListener('notificationclick', (event) => {
   })());
 });
 
-// Ready for server push later: shows whatever title and text a push message carries.
+// Alerts sent by the WashUp Push script through Firebase, when the portal may be closed.
 self.addEventListener('push', (event) => {
-  let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch (_) { data = { body: event.data && event.data.text() }; }
-  event.waitUntil(self.registration.showNotification(data.title || 'WashUp shift task', {
-    body: data.body || 'You have a task to check.',
+  let raw = {};
+  try { raw = event.data ? event.data.json() : {}; } catch (_) { raw = { body: event.data && event.data.text() }; }
+  const d = raw.data || raw.notification || raw;
+  event.waitUntil(self.registration.showNotification(d.title || 'WashUp shift task', {
+    body: d.body || 'You have a task to check.',
     icon: 'logo-transparent-6b1f29b6a1ca51.16320290.png',
-    tag: data.tag || 'washup-task'
+    badge: 'logo-transparent-6b1f29b6a1ca51.16320290.png',
+    tag: d.tag || 'washup-task',
+    renotify: true,
+    vibrate: [200, 100, 200]
   }));
 });

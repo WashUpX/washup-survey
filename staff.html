@@ -852,6 +852,7 @@
   </div>
 
   <div class="toast-wrap" id="toastWrap"></div>
+  <script src="staff-firebase-config.js"></script>
 
   <script>
     const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz0TRtIhDxF3oaMuHSMWVMjUg1O55l_dGlBVraowkwD-Q5EJDurXjJGf1Mff2I9bAEL/exec';
@@ -1011,6 +1012,7 @@
       loadLiveCodes();
       startAutoRefresh();
       startShiftLoop();
+      setupPush();
       if (isAdmin) fetchLiveUsers();
     }
 
@@ -1786,7 +1788,38 @@
       if (!('Notification' in window)) return renderNotifButton();
       const result = await Notification.requestPermission();
       renderNotifButton();
-      if (result === 'granted') phoneNotify('Alerts are on', 'You\u2019ll get reminders for your shift tasks.', 'welcome');
+      if (result === 'granted') {
+        phoneNotify('Alerts are on', 'You\u2019ll get reminders for your shift tasks.', 'welcome');
+        setupPush();
+      }
+    }
+
+    // Firebase push: lets alerts reach the phone even when the portal is closed.
+    let pushReady = false;
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = src; el.onload = resolve; el.onerror = reject;
+        document.head.appendChild(el);
+      });
+    }
+    async function setupPush() {
+      const cfg = window.WASHUP_FIREBASE;
+      if (pushReady || !sessionToken || !cfg || !cfg.apiKey || !cfg.vapidKey) return;
+      if (!('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return;
+      try {
+        if (!window.firebase) {
+          await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
+          await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
+        }
+        if (!firebase.apps.length) firebase.initializeApp(cfg);
+        const reg = swReg || await navigator.serviceWorker.ready;
+        const fcmToken = await firebase.messaging().getToken({ vapidKey: cfg.vapidKey, serviceWorkerRegistration: reg });
+        if (!fcmToken) return;
+        await taskApi('registerPush', { fcmToken });
+        pushReady = true;
+        document.getElementById('notifSub').textContent = 'You\u2019ll get an alert 10 minutes before each task and if one runs late, even when the portal is closed.';
+      } catch (_) { /* in-portal alerts still work */ }
     }
     document.getElementById('notifBtn').onclick = enableAlerts;
     renderNotifButton();
