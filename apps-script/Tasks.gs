@@ -1,31 +1,29 @@
 /**
- * WashUp Express — Shift tasks, clock in / clock out, and task tracking.
+ * WashUp Express — Shift tasks, clock in / clock out, Staff <-> Manager messaging,
+ * and Work Tickets (with Google Drive photo/file attachments).
  *
- * HOW TO ADD THIS TO YOUR APPS SCRIPT (once):
- *   1. In your existing script, find the line  "function doPost(e) {"  and change it to
- *      "function doPostCore(e) {". Nothing else in your code changes.
- *   2. Add a new script file named Tasks and paste this whole file into it. Save.
+ * HOW TO UPDATE IN APPS SCRIPT:
+ *   1. In your existing Code.gs, make sure "function doPost(e) {" is renamed to
+ *      "function doPostCore(e) {" (already done if you installed Tasks.gs before).
+ *   2. Replace your Tasks.gs script file with this whole file. Save.
  *   3. Deploy > Manage deployments > pencil (Edit) > Version: New version > Deploy.
- *      (Editing the current deployment keeps the same web app URL the portal uses.)
- *
- * The first time someone clocks in, this adds these tabs to the WashUpSurvey sheet:
- *   Shifts    one row per clock in (who, when in, when out, hours)
- *   TaskList  the shift task list managers can edit (title, due times, on/off)
- *   TaskLog   one row per task per day (who it's assigned to, done or not, when)
- *   PushTokens  the phones that turned on alerts (read by the separate WashUp Push script)
- * Your Redemptions and Users tabs are never touched by this file.
+ *      (Google will ask once to authorize Drive access so ticket photos/files can be saved.)
  */
 
 var WU_TZ = 'America/Chicago';
-var WU_SESSION_HOURS = 16;          // how long a portal sign-in can use shift tools
+var WU_SESSION_HOURS = 16;          // how long a portal sign-in can use shift/comm tools
 var WU_ON_TIME_GRACE_MIN = 30;      // a task done within 30 min of its due time counts as on time
+var WU_TICKET_FOLDER = 'WashUp Work Ticket Attachments';
 
 var WU_TABS = {
-  Shifts:   ['ShiftId', 'Date', 'Username', 'Name', 'ClockIn', 'ClockOut', 'Hours'],
-  TaskList: ['TaskId', 'Title', 'Times', 'Active'],
-  TaskLog:  ['Key', 'Date', 'TaskId', 'Title', 'DueAt', 'AssignedTo', 'AssignedName', 'Status',
-             'CompletedBy', 'CompletedAt', 'OnTime', 'ManualAssign'],
-  PushTokens: ['Username', 'Token', 'UpdatedAt']
+  Shifts:     ['ShiftId', 'Date', 'Username', 'Name', 'ClockIn', 'ClockOut', 'Hours'],
+  TaskList:   ['TaskId', 'Title', 'Times', 'Active'],
+  TaskLog:    ['Key', 'Date', 'TaskId', 'Title', 'DueAt', 'AssignedTo', 'AssignedName', 'Status',
+               'CompletedBy', 'CompletedAt', 'OnTime', 'ManualAssign'],
+  PushTokens: ['Username', 'Token', 'UpdatedAt'],
+  Messages:   ['MsgId', 'CreatedAt', 'FromUser', 'FromName', 'FromRole', 'ToUser', 'ToName', 'Body'],
+  Tickets:    ['TicketId', 'CreatedAt', 'CreatedBy', 'CreatedByName', 'Title', 'Category', 'Priority',
+               'Description', 'Status', 'Attachments', 'CompletedBy', 'CompletedAt', 'ResolutionNotes', 'UpdatedAt']
 };
 
 var WU_STARTER_TASKS = [
@@ -40,11 +38,19 @@ var WU_STARTER_TASKS = [
   ['T9', 'Closing: wash towels, clean tunnel floor, shut down equipment', '19:45']
 ];
 
-var WU_TEXT_COLS = { ShiftId: 1, Date: 1, Username: 1, TaskId: 1, Times: 1, Key: 1, AssignedTo: 1, Token: 1 };
+var WU_TEXT_COLS = {
+  ShiftId: 1, Date: 1, Username: 1, TaskId: 1, Times: 1, Key: 1, AssignedTo: 1, Token: 1,
+  MsgId: 1, FromUser: 1, ToUser: 1, TicketId: 1, CreatedBy: 1
+};
 
 var WU_TASK_ACTIONS = {
   myShift: 1, clockIn: 1, clockOut: 1, completeTask: 1, undoTask: 1,
   taskManager: 1, reassignTask: 1, saveTaskList: 1, registerPush: 1
+};
+
+var WU_COMM_ACTIONS = {
+  getMessages: 1, sendMessage: 1, markMessagesRead: 1,
+  getTickets: 1, createTicket: 1, updateTicket: 1
 };
 
 /* ------------------------------------------------------------------ */
@@ -57,10 +63,13 @@ function doPost(e) {
   if (WU_TASK_ACTIONS[body.action]) {
     return wuJson_(wuHandleTaskAction_(body));
   }
+  if (WU_COMM_ACTIONS[body.action]) {
+    return wuJson_(wuHandleCommAction_(body));
+  }
 
   var out = doPostCore(e);
 
-  // Remember who each portal sign-in belongs to, so shift tools know who is asking.
+  // Remember who each portal sign-in belongs to, so shift & comm tools know who is asking.
   try {
     if (body.action === 'login') {
       var res = JSON.parse(out.getContent());
@@ -84,7 +93,6 @@ function wuRememberSession_(token, user) {
     role: user.role === 'admin' ? 'admin' : 'staff',
     exp: Date.now() + WU_SESSION_HOURS * 3600 * 1000
   }));
-  // Clear out old sign-ins now and then.
   if (Math.random() < 0.1) {
     var all = props.getProperties(), now = Date.now();
     Object.keys(all).forEach(function (k) {
@@ -105,6 +113,247 @@ function wuSessionUser_(token) {
   } catch (e) { return null; }
 }
 
+/* ------------------------------------------------------------------ */
+/* Messaging & Work Tickets                                            */
+/* ------------------------------------------------------------------ */
+function wuHandleCommAction_(body) {
+  var user = wuSessionUser_(body.token);
+  if (!user) return { ok: false, error: 'Unauthorized: please sign in again.' };
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var db = wuOpen_();
+    var now = new Date();
+
+    switch (body.action) {
+      case 'getMessages':
+        return wuGetMessages_(db, user, now);
+      case 'sendMessage':
+        return wuSendMessage_(db, user, body, now);
+      case 'markMessagesRead':
+        PropertiesService.getScriptProperties().setProperty('wumr_' + user.username, now.toISOString());
+        return { ok: true, lastReadAt: now.toISOString() };
+      case 'getTickets':
+        return wuGetTickets_(db, now);
+      case 'createTicket':
+        return wuCreateTicket_(db, user, body, now);
+      case 'updateTicket':
+        return wuUpdateTicket_(db, user, body, now);
+      default:
+        return { ok: false, error: 'Unknown action.' };
+    }
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : 'Server error.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function wuGetDirectory_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName('Users');
+  if (!sh || sh.getLastRow() < 2) return [];
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues();
+  return rows
+    .filter(function (r) { return String(r[0] || '').trim() !== ''; })
+    .map(function (r) {
+      return {
+        username: String(r[0] || '').trim().toLowerCase(),
+        name: String(r[1] || r[0] || '').trim(),
+        role: String(r[2] || 'staff').trim().toLowerCase() === 'admin' ? 'admin' : 'staff'
+      };
+    });
+}
+
+function wuIso_(val) {
+  if (!val) return '';
+  if (val instanceof Date) return val.toISOString();
+  return String(val);
+}
+
+function wuGetMessages_(db, user, now) {
+  var dir = wuGetDirectory_();
+  var lastReadAt = PropertiesService.getScriptProperties().getProperty('wumr_' + user.username) || '';
+  var rows = db.Messages.rows();
+  var visible = rows.filter(function (m) {
+    var from = String(m.FromUser || '').toLowerCase();
+    var to = String(m.ToUser || '').toLowerCase();
+    if (to === 'all') return true;
+    if (to === 'managers') return user.role === 'admin' || from === user.username;
+    return from === user.username || to === user.username;
+  });
+
+  var slice = visible.slice(-200).map(function (m) {
+    return {
+      msgId: String(m.MsgId || ''),
+      createdAt: wuIso_(m.CreatedAt),
+      fromUser: String(m.FromUser || '').toLowerCase(),
+      fromName: String(m.FromName || m.FromUser || ''),
+      fromRole: String(m.FromRole || 'staff'),
+      toUser: String(m.ToUser || 'all').toLowerCase(),
+      toName: String(m.ToName || ''),
+      body: String(m.Body || '')
+    };
+  });
+
+  var unreadCount = 0;
+  slice.forEach(function (m) {
+    if (m.fromUser === user.username) return;
+    if (!lastReadAt || m.createdAt > lastReadAt) unreadCount += 1;
+  });
+
+  return {
+    ok: true,
+    serverTime: now.toISOString(),
+    messages: slice,
+    directory: dir,
+    unreadCount: unreadCount,
+    lastReadAt: lastReadAt
+  };
+}
+
+function wuSendMessage_(db, user, body, now) {
+  var text = String(body.body || '').trim().slice(0, 1200);
+  if (!text) return { ok: false, error: 'Message cannot be empty.' };
+
+  var toUser = String(body.toUser || 'all').trim().toLowerCase();
+  var dir = wuGetDirectory_();
+  var toName = 'Team Chat (Everyone)';
+  if (toUser === 'managers') {
+    toName = 'Managers & Supervisors';
+  } else if (toUser !== 'all') {
+    var target = dir.filter(function (u) { return u.username === toUser; })[0];
+    if (!target) return { ok: false, error: 'Recipient not found.' };
+    toName = target.name;
+  }
+
+  var msgId = 'MSG-' + Utilities.getUuid().slice(0, 8).toUpperCase();
+  var iso = now.toISOString();
+  db.Messages.append([msgId, iso, user.username, user.name, user.role, toUser, toName, text]);
+  PropertiesService.getScriptProperties().setProperty('wumr_' + user.username, iso);
+  return wuGetMessages_(db, user, now);
+}
+
+function wuTicketFolder_() {
+  var it = DriveApp.getFoldersByName(WU_TICKET_FOLDER);
+  if (it.hasNext()) return it.next();
+  return DriveApp.createFolder(WU_TICKET_FOLDER);
+}
+
+function wuUploadTicketAttachment_(folder, att) {
+  var b64 = String(att && att.base64 || '');
+  if (!b64) return null;
+  var rawName = String(att.name || 'attachment').replace(/[^\w.\- ()]/g, '_').slice(0, 80);
+  var mime = String(att.mimeType || 'application/octet-stream');
+  var bytes = Utilities.base64Decode(b64);
+  if (bytes.length > 6 * 1024 * 1024) {
+    throw new Error('Attachment "' + rawName + '" exceeds 6 MB limit.');
+  }
+  var blob = Utilities.newBlob(bytes, mime, rawName);
+  var file = folder.createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  var fid = file.getId();
+  return {
+    name: rawName,
+    mimeType: mime,
+    size: bytes.length,
+    fileId: fid,
+    url: 'https://drive.google.com/file/d/' + fid + '/view',
+    thumbUrl: mime.indexOf('image/') === 0 ? ('https://drive.google.com/thumbnail?id=' + fid + '&sz=w1000') : ''
+  };
+}
+
+function wuGetTickets_(db, now) {
+  var dir = wuGetDirectory_();
+  var tickets = db.Tickets.rows().map(function (t) {
+    var atts = [];
+    try { atts = t.Attachments ? JSON.parse(String(t.Attachments)) : []; } catch (_) { atts = []; }
+    return {
+      ticketId: String(t.TicketId || ''),
+      createdAt: wuIso_(t.CreatedAt),
+      createdBy: String(t.CreatedBy || '').toLowerCase(),
+      createdByName: String(t.CreatedByName || t.CreatedBy || ''),
+      title: String(t.Title || ''),
+      category: String(t.Category || 'Other'),
+      priority: String(t.Priority || 'Normal'),
+      description: String(t.Description || ''),
+      status: String(t.Status || 'Open'),
+      attachments: Array.isArray(atts) ? atts : [],
+      completedBy: String(t.CompletedBy || ''),
+      completedAt: wuIso_(t.CompletedAt),
+      resolutionNotes: String(t.ResolutionNotes || ''),
+      updatedAt: wuIso_(t.UpdatedAt)
+    };
+  }).reverse();
+
+  return {
+    ok: true,
+    serverTime: now.toISOString(),
+    tickets: tickets,
+    directory: dir
+  };
+}
+
+function wuCreateTicket_(db, user, body, now) {
+  var title = String(body.title || '').trim().slice(0, 160);
+  if (!title) return { ok: false, error: 'Ticket title is required.' };
+  var category = String(body.category || 'Other').trim().slice(0, 60);
+  var priority = ['Low', 'Normal', 'High', 'Urgent'].indexOf(body.priority) >= 0 ? body.priority : 'Normal';
+  var desc = String(body.description || '').trim().slice(0, 2000);
+  var rawAtts = Array.isArray(body.attachments) ? body.attachments.slice(0, 5) : [];
+
+  var savedAtts = [];
+  if (rawAtts.length) {
+    var folder;
+    try {
+      folder = wuTicketFolder_();
+    } catch (driveErr) {
+      return {
+        ok: false,
+        error: 'Google Drive permission needed for attachments. Open Apps Script and redeploy to approve Drive access (' + driveErr.message + ').'
+      };
+    }
+    for (var i = 0; i < rawAtts.length; i++) {
+      var uploaded = wuUploadTicketAttachment_(folder, rawAtts[i]);
+      if (uploaded) savedAtts.push(uploaded);
+    }
+  }
+
+  var ticketId = 'TIX-' + Utilities.getUuid().slice(0, 6).toUpperCase();
+  var iso = now.toISOString();
+  db.Tickets.append([
+    ticketId, iso, user.username, user.name, title, category, priority, desc,
+    'Open', JSON.stringify(savedAtts), '', '', '', iso
+  ]);
+  return wuGetTickets_(db, now);
+}
+
+function wuUpdateTicket_(db, user, body, now) {
+  if (user.role !== 'admin') return { ok: false, error: 'Only managers or supervisors can update ticket status.' };
+  var targetId = String(body.ticketId || '').trim().toUpperCase();
+  var row = db.Tickets.find(function (t) { return String(t.TicketId || '').toUpperCase() === targetId; });
+  if (!row) return { ok: false, error: 'Ticket not found.' };
+
+  var status = ['Open', 'In Progress', 'Completed'].indexOf(body.status) >= 0 ? body.status : String(row.Status || 'Open');
+  var iso = now.toISOString();
+  var completedBy = status === 'Completed' ? String(body.completedBy || user.name).trim().slice(0, 80) : '';
+  var completedAt = status === 'Completed' ? (row.CompletedAt ? wuIso_(row.CompletedAt) : iso) : '';
+  var notes = body.resolutionNotes !== undefined ? String(body.resolutionNotes || '').trim().slice(0, 1000) : String(row.ResolutionNotes || '');
+
+  db.Tickets.update(row._row, {
+    Status: status,
+    CompletedBy: completedBy,
+    CompletedAt: completedAt,
+    ResolutionNotes: notes,
+    UpdatedAt: iso
+  });
+  return wuGetTickets_(db, now);
+}
+
+/* ------------------------------------------------------------------ */
+/* Shift & Task Actions                                                */
+/* ------------------------------------------------------------------ */
 function wuHandleTaskAction_(body) {
   var user = wuSessionUser_(body.token);
   if (!user) return { ok: false, error: 'Unauthorized: please sign in again.' };
@@ -157,7 +406,6 @@ function wuHandleTaskAction_(body) {
         if (!who) wuAssign_(db, today, now);
         break;
       case 'registerPush':
-        // A phone's push address for alerts. The WashUp Push script reads these.
         var tok = String(body.fcmToken || '').slice(0, 400);
         if (tok) {
           var existing = db.PushTokens.find(function (r) { return r.Token === tok; });
@@ -220,7 +468,6 @@ function wuMyView_(db, user, today, now) {
 
 function wuManagerView_(db, today, now) {
   var tasks = db.TaskLog.rows().filter(function (r) { return r.Date === today; }).map(function (r) { return wuTaskOut_(r, now); });
-  // Last 7 days, per person.
   var since = new Date(now.getTime() - 7 * 864e5);
   var sinceStr = Utilities.formatDate(since, WU_TZ, 'yyyy-MM-dd');
   var people = {};
@@ -266,7 +513,6 @@ function wuParseTimes_(times) {
     .filter(function (s) { return /^\d{1,2}:\d{2}$/.test(s); });
 }
 
-// Builds today's TaskLog rows from TaskList, once per task and time.
 function wuEnsureToday_(db, today) {
   var existing = {};
   db.TaskLog.rows().forEach(function (r) { if (r.Date === today) existing[r.Key] = true; });
@@ -283,7 +529,6 @@ function wuEnsureToday_(db, today) {
   });
 }
 
-// A Date for HH:MM on yyyy-MM-dd in the car wash's time zone.
 function wuLocalDate_(day, h, m) {
   var guess = new Date(day + 'T' + ('0' + h).slice(-2) + ':' + ('0' + m).slice(-2) + ':00Z');
   var shown = Utilities.formatDate(guess, WU_TZ, 'HH:mm');
@@ -293,8 +538,6 @@ function wuLocalDate_(day, h, m) {
   return new Date(guess.getTime() - diffMin * 60000);
 }
 
-// Splits every open task for today evenly across whoever is clocked in.
-// Manager picks stay put while that person is still on shift.
 function wuAssign_(db, today, now) {
   var onShift = wuOnShift_(db, today);
   var names = {};
@@ -310,14 +553,12 @@ function wuAssign_(db, today, now) {
     else toSplit.push(r);
   });
 
-  // Earliest clock-in first, so ties go the same way every time.
   var order = onShift.slice().sort(function (a, b) { return a.clockIn < b.clockIn ? -1 : 1; })
     .map(function (p) { return p.username; });
 
   toSplit.forEach(function (r) {
     var pick = '';
     if (order.length) {
-      // Keep the current person if they're still on shift and not ahead of everyone else.
       var min = Math.min.apply(null, order.map(function (u) { return load[u]; }));
       if (names[r.AssignedTo] && load[r.AssignedTo] === min) pick = r.AssignedTo;
       else pick = order.filter(function (u) { return load[u] === min; })[0];
@@ -347,7 +588,6 @@ function wuSaveTaskList_(db, tasks) {
       db.TaskList.append(['T' + maxId, title, times, active]);
     }
   });
-  // A task turned off drops its open, unfinished rows for today.
   var today = Utilities.formatDate(new Date(), WU_TZ, 'yyyy-MM-dd');
   var off = {};
   db.TaskList.rows().forEach(function (r) { if (String(r.Active) === 'No') off[r.TaskId] = true; });
@@ -396,7 +636,9 @@ function wuTable_(sh, headers) {
         var val = v[j];
         if (h === 'Date' && val instanceof Date) val = Utilities.formatDate(val, WU_TZ, 'yyyy-MM-dd');
         if (h === 'Times' && val instanceof Date) val = Utilities.formatDate(val, WU_TZ, 'H:mm');
-        if ((h === 'Username' || h === 'AssignedTo') && val) val = String(val).toLowerCase();
+        if ((h === 'Username' || h === 'AssignedTo' || h === 'FromUser' || h === 'ToUser' || h === 'CreatedBy') && val) {
+          val = String(val).toLowerCase();
+        }
         o[h] = val;
       });
       return o;
@@ -409,7 +651,6 @@ function wuTable_(sh, headers) {
     append: function (arr) {
       var row = Math.max(sh.getLastRow(), 1) + 1;
       var rng = sh.getRange(row, 1, 1, headers.length);
-      // Keep dates, task times and ids as plain text so Sheets doesn't reformat them.
       rng.setNumberFormats([headers.map(function (h) { return WU_TEXT_COLS[h] ? '@' : 'General'; })]);
       rng.setValues([arr]);
       cache = null;
