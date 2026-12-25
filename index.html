@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
   <link rel="manifest" href="manifest.json" />
-<link rel="apple-touch-icon" href="logo-transparent-6b1f29b6a1ca51.16320290.png" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-title" content="WashUp" />
-<meta name="theme-color" content="#0057b8" />
+  <link rel="icon" type="image/png" href="logo-transparent-6b1f29b6a1ca51.16320290.png" />
+  <link rel="apple-touch-icon" href="logo-transparent-6b1f29b6a1ca51.16320290.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="WashUp" />
+  <meta name="theme-color" content="#0057b8" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WashUp Express — Customer Feedback &amp; Free Upgrade</title>
@@ -92,6 +94,41 @@
       margin-bottom: 14px;
       box-shadow: 0 2px 8px rgba(16, 32, 51, 0.04);
     }
+    .saved-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #e6f6ef;
+      border: 1px solid #9ae6c5;
+      color: #0b6e4f;
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .saved-banner-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .banner-btn {
+      border: 0;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #0d8a55;
+      color: #fff;
+    }
+    .banner-dismiss {
+      border: 1px solid #9ae6c5;
+      background: #fff;
+      color: #0b6e4f;
+    }
     h1 { font-size: 22px; margin: 0 0 6px; line-height: 1.25; }
     h2 { font-size: 17px; margin: 0 0 12px; }
     .sub { color: var(--muted); font-size: 14px; margin: 0; }
@@ -130,7 +167,7 @@
       font-size: 14px;
       background: #fff;
     }
-    .opt input { margin: 0; accent-color: var(--primary); width: 17px; height: 17px; }
+    .opt input { margin: 0; accent-color: var(--primary); width: 17px; height: 17px; flex-shrink: 0; }
     .opt:has(input:checked) { border-color: var(--primary); background: #f0f7ff; }
     .scale-row {
       display: grid;
@@ -144,15 +181,22 @@
       gap: 4px;
       margin-top: 6px;
     }
+    @media (max-width: 440px) {
+      .nps-row {
+        grid-template-columns: repeat(6, 1fr);
+        gap: 6px;
+      }
+    }
     .pill-btn {
       border: 1px solid var(--border);
       background: #fff;
       border-radius: 8px;
-      padding: 9px 0;
+      padding: 10px 0;
       font-weight: 600;
       font-size: 13px;
       cursor: pointer;
       text-align: center;
+      color: var(--text);
     }
     .pill-btn.active {
       background: var(--primary);
@@ -169,6 +213,7 @@
       font-size: 15px;
       font-family: inherit;
       background: #fff;
+      color: var(--text);
     }
     textarea { min-height: 76px; resize: vertical; }
     .hidden { display: none !important; }
@@ -176,9 +221,20 @@
       color: var(--danger);
       font-size: 13px;
       margin-top: 6px;
+      font-weight: 600;
       display: none;
     }
     .err.show { display: block; }
+    .cap-hint {
+      color: #9a5b00;
+      background: #fff4e5;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 8px;
+    }
     .submit-btn {
       width: 100%;
       border: 0;
@@ -216,8 +272,33 @@
       font-weight: 600;
       background: #e6f6ef;
       color: #0b6e4f;
-    }      
+    }
     .sync-badge.warn { background: #fff4e5; color: #9a5b00; }
+    .sync-badge.bad { background: #fee2e2; color: #b91c1c; }
+    .status-pill {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      margin: 8px 0 4px;
+      background: #e6f7ef;
+      color: #0d8a55;
+    }
+    .status-meta {
+      font-size: 0.85rem;
+      color: #5a6577;
+      margin-bottom: 10px;
+    }
+    .install-tip {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #eef5fc;
+      border: 1px solid #0057b8;
+      font-size: 0.88rem;
+      color: #003e85;
+    }
     .secondary-btn {
       width: 100%;
       margin-top: 8px;
@@ -230,6 +311,7 @@
       font-weight: 600;
       cursor: pointer;
     }
+    .secondary-btn:hover { background: #f8fafc; }
   </style>
 </head>
 <body>
@@ -242,6 +324,14 @@
   </header>
 
   <main>
+    <div id="savedBanner" class="saved-banner hidden">
+      <span id="savedBannerText">You have a saved coupon: <strong id="savedBannerCode"></strong></span>
+      <div class="saved-banner-actions">
+        <button type="button" class="banner-btn" id="viewSavedBtn" data-i18n="viewSavedBtn">View Coupon</button>
+        <button type="button" class="banner-btn banner-dismiss" id="dismissSavedBtn" data-i18n="dismissBtn">New Survey</button>
+      </div>
+    </div>
+
     <form id="surveyForm" novalidate>
       <div class="card">
         <h1 data-i18n="title">Tell us how we did &amp; get a FREE wash upgrade!</h1>
@@ -337,16 +427,17 @@
         <div class="q hidden" id="qDetServices">
           <label class="q-label" data-i18n="q7">Which detailing services interest you most? (Pick up to 3)</label>
           <div class="opts" id="serviceChecks">
-            <label class="opt"><input type="checkbox" value="Rim & tire detailing"> Rim &amp; tire detailing</label>
-            <label class="opt"><input type="checkbox" value="Headlight restoration"> Headlight restoration</label>
-            <label class="opt"><input type="checkbox" value="Carpet & floor mat cleaning"> Carpet &amp; floor mat cleaning</label>
-            <label class="opt"><input type="checkbox" value="Seat & upholstery cleaning"> Seat &amp; upholstery cleaning</label>
-            <label class="opt"><input type="checkbox" value="Interior vacuum & wipe-down"> Interior vacuum &amp; wipe-down</label>
-            <label class="opt"><input type="checkbox" value="Odor or pet hair removal"> Odor or pet hair removal</label>
-            <label class="opt"><input type="checkbox" value="Wax / sealant"> Wax / sealant</label>
-            <label class="opt"><input type="checkbox" value="Paint polish & scratch removal"> Paint polish &amp; scratch removal</label>
-            <label class="opt"><input type="checkbox" value="Engine bay cleaning"> Engine bay cleaning</label>
+            <label class="opt"><input type="checkbox" value="Rim & tire detailing"> <span data-i18n="svc1">Rim &amp; tire detailing</span></label>
+            <label class="opt"><input type="checkbox" value="Headlight restoration"> <span data-i18n="svc2">Headlight restoration</span></label>
+            <label class="opt"><input type="checkbox" value="Carpet & floor mat cleaning"> <span data-i18n="svc3">Carpet &amp; floor mat cleaning</span></label>
+            <label class="opt"><input type="checkbox" value="Seat & upholstery cleaning"> <span data-i18n="svc4">Seat &amp; upholstery cleaning</span></label>
+            <label class="opt"><input type="checkbox" value="Interior vacuum & wipe-down"> <span data-i18n="svc5">Interior vacuum &amp; wipe-down</span></label>
+            <label class="opt"><input type="checkbox" value="Odor or pet hair removal"> <span data-i18n="svc6">Odor or pet hair removal</span></label>
+            <label class="opt"><input type="checkbox" value="Wax / sealant"> <span data-i18n="svc7">Wax / sealant</span></label>
+            <label class="opt"><input type="checkbox" value="Paint polish & scratch removal"> <span data-i18n="svc8">Paint polish &amp; scratch removal</span></label>
+            <label class="opt"><input type="checkbox" value="Engine bay cleaning"> <span data-i18n="svc9">Engine bay cleaning</span></label>
           </div>
+          <div class="cap-hint hidden" id="serviceCapHint" data-i18n="serviceCap">Maximum of 3 services selected. Uncheck one to pick another.</div>
         </div>
       </div>
 
@@ -378,7 +469,7 @@
 
         <div class="q">
           <label class="q-label" data-i18n="q10">Anything we could do better, or a team member to recognize?</label>
-          <textarea name="comments" placeholder="Optional..."></textarea>
+          <textarea name="comments" placeholder="Optional..." data-i18n-placeholder="commentsPlaceholder"></textarea>
         </div>
       </div>
 
@@ -403,8 +494,9 @@
           </div>
           <div class="q">
             <label class="q-label" data-i18n="bestTime">Best day &amp; time for a call</label>
-            <input type="text" name="bestTime" placeholder="e.g., Weekdays after 4pm" />
+            <input type="text" name="bestTime" placeholder="e.g., Weekdays after 4pm" data-i18n-placeholder="bestTimePlaceholder" />
           </div>
+          <div class="err" id="errContact" data-i18n="errContact">Please enter a phone number or email address for your callback.</div>
         </div>
       </div>
 
@@ -419,21 +511,19 @@
       <p class="sub" data-i18n="doneSub">Show this screen at the wash or write it on your coupon to enter the 1/15/2027 drawing.</p>
       <div class="code-box">
         <div class="code-val" id="codeDisplay">WU-XXXX-27</div>
-        <div class="sync-badge" id="syncBadge">Saved live to WashUp Express sheet</div>
+        <div class="sync-badge" id="syncBadge" data-i18n="syncSaved">Saved live to WashUp Express sheet</div>
       </div>
-      <div id="liveStatusPill" style="display:inline-block;padding:6px 14px;border-radius:999px;font-weight:700;font-size:0.88rem;margin:8px 0 4px;background:#e6f7ef;color:#0d8a55;">
-  Valid &amp; Unused
-</div>
-<div id="liveStatusMeta" style="font-size:0.85rem;color:#5a6577;margin-bottom:10px;"></div>
+      <div id="liveStatusPill" class="status-pill" data-i18n="statusChecking">Checking status...</div>
+      <div id="liveStatusMeta" class="status-meta"></div>
 
-<button type="button" id="addHomeBtn" class="submit-btn" style="margin-top:8px;">
-  Add Coupon to Home Screen
-</button>
-<div id="iosTip" class="hidden" style="margin-top:10px;padding:12px;border-radius:10px;background:#eef5fc;border:1px solid #0057b8;font-size:0.88rem;color:#003e85;">
-  <strong>On iPhone/iPad (Safari):</strong> Tap the <strong>Share</strong> button (<span style="font-size:1.1em;">⎋</span>) at the bottom of your screen, then scroll down and tap <strong>"Add to Home Screen"</strong>. Your code will stay saved there and update automatically when redeemed!
-</div>
-      <button type="button" class="submit-btn" id="copyBtn" data-i18n="copy">Copy Code</button>
+      <button type="button" id="addHomeBtn" class="submit-btn" style="margin-top:8px;" data-i18n="addHome">
+        Add Coupon to Home Screen
+      </button>
+      <div id="installTip" class="install-tip hidden"></div>
+
+      <button type="button" class="submit-btn" style="margin-top:8px;" id="copyBtn" data-i18n="copy">Copy Code</button>
       <button type="button" class="secondary-btn" id="shareBtn" data-i18n="share">Share Survey Link</button>
+      <button type="button" class="secondary-btn" id="newSurveyBtn" data-i18n="newSurvey">Take Another Survey</button>
     </div>
   </main>
 
@@ -442,12 +532,41 @@
     const SHARE_URL = 'https://washupx.github.io/washup-survey/';
     const EXPIRES_DATE = '1/15/2027';
     const LOCAL_KEY = 'washup_codes_backup_v1';
+    const SAVED_CODE_KEY = 'washup_saved_coupon_v1';
 
     let lang = 'en';
     const state = { rateQuality: 0, rateFriendly: 0, rateWait: 0, nps: null };
+    let lastStatus = { kind: 'checking', expires: EXPIRES_DATE, redeemedAt: '' };
+    let lastSyncKind = 'live';
+    let deferredInstallPrompt = null;
 
     const dict = {
+      en: {
+        toggle: 'Español',
+        commentsPlaceholder: 'Optional...',
+        bestTimePlaceholder: 'e.g., Weekdays after 4pm',
+        savedBannerPrefix: 'You have a saved coupon:',
+        syncSaved: 'Saved live to WashUp Express sheet',
+        syncPending: 'Saved locally (sync pending)',
+        syncOffline: 'Saved locally (offline)',
+        statusChecking: 'Checking status...',
+        statusValid: 'Valid & Unused',
+        statusRedeemed: 'Redeemed ✓',
+        statusNotFound: 'Not Found in Sheet',
+        statusPending: 'Sync Pending',
+        metaExpires: (exp) => `Expires ${exp}`,
+        metaUsed: (when) => when ? `Used on ${when}` : 'This coupon has already been redeemed.',
+        metaNotFound: 'This code was not found in our system. Please submit a new survey.',
+        metaPending: 'Saved on this device — connect to internet to finish syncing.',
+        metaOffline: 'Saved on this device (connect to refresh status).',
+        iosTip: '<strong>On iPhone/iPad (Safari):</strong> Tap the <strong>Share</strong> button (⎋) at the bottom of your screen, then scroll down and tap <strong>"Add to Home Screen"</strong>.',
+        desktopTip: 'Bookmark this page or copy your code above — it stays saved in your link and on this browser.',
+        copiedCode: 'Copied!',
+        copiedLink: 'Link Copied!',
+        saving: 'Saving...'
+      },
       es: {
+        toggle: 'English',
         title: '¡Cuéntanos cómo nos fue y recibe un upgrade GRATIS!',
         subtitle: 'Toma unos 90 segundos. Un upgrade por cliente y por visita.',
         drawing: 'Sorteo extra: Escribe tu código en tu cupón y entrégalo para participar por una tarjeta de membresía Ultimate WashUp de 1 mes (sin renovación automática). Sorteo el 1/15/2027 en 8405 N Houston Rosslyn Rd.',
@@ -460,6 +579,16 @@
         q5: '¿Te interesaría detallar tu auto o prefieres servicios individuales?',
         q6: '¿Cuál es la razón principal por la que no lo detallarías?',
         q7: '¿Qué servicios te interesan más? (Elige hasta 3)',
+        svc1: 'Detallado de rines y llantas',
+        svc2: 'Restauración de faros',
+        svc3: 'Limpieza de alfombras y tapetes',
+        svc4: 'Limpieza de asientos y tapicería',
+        svc5: 'Aspirado y limpieza interior',
+        svc6: 'Eliminación de olores o pelo de mascota',
+        svc7: 'Cera / sellador',
+        svc8: 'Pulido de pintura y rayones',
+        svc9: 'Limpieza de motor',
+        serviceCap: 'Máximo 3 servicios seleccionados. Desmarca uno para elegir otro.',
         s3: '3. Opinión Rápida',
         q8: 'Califica tu visita hoy (1 = Malo, 5 = Excelente)',
         mQuality: 'Calidad del lavado',
@@ -482,25 +611,141 @@
         errRequired: 'Por favor selecciona una opción.',
         errRatings: 'Por favor califica los tres puntos.',
         errNps: 'Por favor selecciona una puntuación de 0 a 10.',
+        errContact: 'Por favor ingresa un teléfono o correo electrónico para la llamada.',
         calloutYes: '¿Necesitas pausar tu plan, cambiar de nivel o actualizar tu tarjeta? Puedes hacerlo en línea en cualquier momento.',
         calloutNo: 'Prueba Quick Splash por $9.99 el primer mes (luego $19.99/mes), o compra lavados individuales en línea.',
         calloutUnsure: 'Consulta el estado de tu membresía o compra lavados individuales en nuestro portal.',
         doneTitle: '¡Gracias! Aquí está tu código de cupón',
         doneSub: 'Muestra esta pantalla en el lavado o escríbelo en tu cupón para el sorteo del 1/15/2027.',
-        copy: 'Copiar Código', share: 'Compartir Enlace de la Encuesta'
+        addHome: 'Agregar Cupón a la Pantalla de Inicio',
+        copy: 'Copiar Código',
+        share: 'Compartir Enlace de la Encuesta',
+        newSurvey: 'Responder Otra Encuesta',
+        viewSavedBtn: 'Ver Cupón',
+        dismissBtn: 'Nueva Encuesta',
+        savedBannerPrefix: 'Tienes un cupón guardado:',
+        commentsPlaceholder: 'Opcional...',
+        bestTimePlaceholder: 'ej., Entre semana después de las 4pm',
+        syncSaved: 'Guardado en vivo en WashUp Express',
+        syncPending: 'Guardado localmente (sincronización pendiente)',
+        syncOffline: 'Guardado localmente (sin conexión)',
+        statusChecking: 'Verificando estado...',
+        statusValid: 'Válido y Sin Usar',
+        statusRedeemed: 'Canjeado ✓',
+        statusNotFound: 'No Encontrado',
+        statusPending: 'Sincronización Pendiente',
+        metaExpires: (exp) => `Vence ${exp}`,
+        metaUsed: (when) => when ? `Usado el ${when}` : 'Este cupón ya fue canjeado.',
+        metaNotFound: 'No se encontró este código. Por favor envía una nueva encuesta.',
+        metaPending: 'Guardado en este dispositivo — conéctate para sincronizar.',
+        metaOffline: 'Guardado en este dispositivo (conéctate para actualizar el estado).',
+        iosTip: '<strong>En iPhone/iPad (Safari):</strong> Toca el botón <strong>Compartir</strong> (⎋) abajo en tu pantalla y luego toca <strong>"Agregar a inicio"</strong>.',
+        desktopTip: 'Guarda esta página en marcadores o copia tu código — queda guardado en tu enlace.',
+        copiedCode: '¡Copiado!',
+        copiedLink: '¡Enlace Copiado!',
+        saving: 'Guardando...'
       }
     };
 
     const enSnapshot = {};
-    document.querySelectorAll('[data-i18n]').forEach(el => { enSnapshot[el.dataset.i18n] = el.textContent.trim(); });
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      enSnapshot[el.dataset.i18n] = el.textContent.trim();
+    });
+
+    function t(key) {
+      if (lang === 'es' && dict.es[key] !== undefined) return dict.es[key];
+      if (dict.en[key] !== undefined) return dict.en[key];
+      return enSnapshot[key] || '';
+    }
+
+    function renderSyncBadge() {
+      const badge = document.getElementById('syncBadge');
+      if (!badge) return;
+      if (lastSyncKind === 'live') {
+        badge.textContent = t('syncSaved');
+        badge.className = 'sync-badge';
+      } else if (lastSyncKind === 'pending') {
+        badge.textContent = t('syncPending');
+        badge.className = 'sync-badge warn';
+      } else {
+        badge.textContent = t('syncOffline');
+        badge.className = 'sync-badge warn';
+      }
+    }
+
+    function renderStatusUI() {
+      const pill = document.getElementById('liveStatusPill');
+      const meta = document.getElementById('liveStatusMeta');
+      const box = document.querySelector('.code-box');
+      if (!pill || !box) return;
+
+      if (lastStatus.kind === 'redeemed') {
+        pill.textContent = t('statusRedeemed');
+        pill.style.background = '#fef3c7';
+        pill.style.color = '#b45309';
+        box.style.background = '#fffbeb';
+        box.style.borderColor = '#d97706';
+        const when = lastStatus.redeemedAt ? new Date(lastStatus.redeemedAt).toLocaleString() : '';
+        meta.textContent = t('metaUsed')(when);
+      } else if (lastStatus.kind === 'valid') {
+        pill.textContent = t('statusValid');
+        pill.style.background = '#e6f7ef';
+        pill.style.color = '#0d8a55';
+        box.style.background = '#f0faf5';
+        box.style.borderColor = '#0d8a55';
+        meta.textContent = lastStatus.expires ? t('metaExpires')(lastStatus.expires) : '';
+      } else if (lastStatus.kind === 'notFound') {
+        pill.textContent = t('statusNotFound');
+        pill.style.background = '#fee2e2';
+        pill.style.color = '#b91c1c';
+        box.style.background = '#fef2f2';
+        box.style.borderColor = '#dc2626';
+        meta.textContent = t('metaNotFound');
+      } else if (lastStatus.kind === 'pending') {
+        pill.textContent = t('statusPending');
+        pill.style.background = '#fff4e5';
+        pill.style.color = '#9a5b00';
+        box.style.background = '#fffbeb';
+        box.style.borderColor = '#d97706';
+        meta.textContent = t('metaPending');
+      } else if (lastStatus.kind === 'offline') {
+        pill.textContent = t('statusValid');
+        pill.style.background = '#e6f7ef';
+        pill.style.color = '#0d8a55';
+        box.style.background = '#f0faf5';
+        box.style.borderColor = '#0d8a55';
+        meta.textContent = t('metaOffline');
+      } else {
+        pill.textContent = t('statusChecking');
+        pill.style.background = '#eef4fa';
+        pill.style.color = '#334155';
+        meta.textContent = '';
+      }
+    }
+
+    function applyLanguage() {
+      document.documentElement.lang = lang;
+      document.getElementById('langToggle').textContent = t('toggle');
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.dataset.i18n;
+        el.textContent = lang === 'en' ? (enSnapshot[key] || t(key)) : (dict.es[key] || enSnapshot[key]);
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const key = el.dataset.i18nPlaceholder;
+        el.placeholder = t(key);
+      });
+      const bannerCode = document.getElementById('savedBannerCode').textContent;
+      if (bannerCode) {
+        document.getElementById('savedBannerText').innerHTML =
+          `${t('savedBannerPrefix')} <strong id="savedBannerCode">${bannerCode}</strong>`;
+      }
+      renderSyncBadge();
+      renderStatusUI();
+    }
 
     document.getElementById('langToggle').addEventListener('click', () => {
       lang = lang === 'en' ? 'es' : 'en';
-      document.getElementById('langToggle').textContent = lang === 'en' ? 'Español' : 'English';
-      document.querySelectorAll('[data-i18n]').forEach(el => {
-        const key = el.dataset.i18n;
-        el.textContent = lang === 'en' ? enSnapshot[key] : (dict.es[key] || enSnapshot[key]);
-      });
+      applyLanguage();
     });
 
     document.querySelectorAll('.scale-row').forEach(row => {
@@ -514,6 +759,9 @@
           state[field] = i;
           row.querySelectorAll('.pill-btn').forEach(x => x.classList.remove('active'));
           b.classList.add('active');
+          if (state.rateQuality && state.rateFriendly && state.rateWait) {
+            document.getElementById('errRatings').classList.remove('show');
+          }
           updateProgress();
         });
         row.appendChild(b);
@@ -530,6 +778,7 @@
         state.nps = i;
         npsRow.querySelectorAll('.pill-btn').forEach(x => x.classList.remove('active'));
         b.classList.add('active');
+        document.getElementById('errNps').classList.remove('show');
         updateProgress();
       });
       npsRow.appendChild(b);
@@ -537,8 +786,12 @@
 
     const form = document.getElementById('surveyForm');
     form.addEventListener('change', (e) => {
+      if (e.target.name === 'washTier') {
+        document.getElementById('errWash').classList.remove('show');
+      }
       if (e.target.name === 'isMember') {
         const v = e.target.value;
+        document.getElementById('errMember').classList.remove('show');
         document.getElementById('calloutYes').classList.toggle('hidden', v !== 'Yes');
         document.getElementById('calloutNo').classList.toggle('hidden', v !== 'No');
         document.getElementById('calloutUnsure').classList.toggle('hidden', v !== 'Not sure');
@@ -550,24 +803,38 @@
         document.getElementById('qDetServices').classList.toggle('hidden', v === 'No');
       }
       if (e.target.name === 'callback') {
-        document.getElementById('callbackFields').classList.toggle('hidden', e.target.value !== 'Yes');
+        const showCb = e.target.value === 'Yes';
+        document.getElementById('callbackFields').classList.toggle('hidden', !showCb);
+        if (!showCb) document.getElementById('errContact').classList.remove('show');
       }
       updateProgress();
     });
 
     const serviceChecks = document.getElementById('serviceChecks');
+    let capTimer = null;
     serviceChecks.addEventListener('change', (e) => {
       const checked = Array.from(serviceChecks.querySelectorAll('input:checked'));
-      if (checked.length > 3) { e.target.checked = false; }
+      if (checked.length > 3) {
+        e.target.checked = false;
+        const hint = document.getElementById('serviceCapHint');
+        hint.classList.remove('hidden');
+        clearTimeout(capTimer);
+        capTimer = setTimeout(() => hint.classList.add('hidden'), 2600);
+      }
     });
 
     document.getElementById('phoneInput').addEventListener('input', (e) => {
       const d = e.target.value.replace(/\D/g, '').slice(0, 10);
       let out = d;
-      if (d.length > 6) out = `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`;
-      else if (d.length > 3) out = `(${d.slice(0,3)}) ${d.slice(3)}`;
+      if (d.length > 6) out = `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+      else if (d.length > 3) out = `(${d.slice(0, 3)}) ${d.slice(3)}`;
       else if (d.length > 0) out = `(${d}`;
       e.target.value = out;
+      document.getElementById('errContact').classList.remove('show');
+    });
+
+    form.email.addEventListener('input', () => {
+      document.getElementById('errContact').classList.remove('show');
     });
 
     function updateProgress() {
@@ -586,15 +853,31 @@
       return `WU-${mid}-27`;
     }
 
+    function getLocalBackups() {
+      try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]'); } catch (_) { return []; }
+    }
+
     function saveLocalBackup(record) {
       try {
-        const list = JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]');
+        const list = getLocalBackups().filter(x => x.code !== record.code);
         list.unshift(record);
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(list.slice(0, 20)));
+      } catch (_) {}
+    }
+
+    function removeLocalBackup(code) {
+      try {
+        const list = getLocalBackups().filter(x => x.code !== code);
         localStorage.setItem(LOCAL_KEY, JSON.stringify(list));
       } catch (_) {}
     }
 
     async function saveCodeToSheet(payload) {
+      fetch('https://washup-express.vercel.app/api/survey', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).catch(() => {});
       const res = await fetch(SCRIPT_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -603,24 +886,37 @@
       return res.json();
     }
 
+    function hasValidContact() {
+      if (form.callback.value !== 'Yes') return true;
+      const digits = form.phone.value.replace(/\D/g, '');
+      const email = form.email.value.trim();
+      return digits.length >= 7 || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    }
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (form.shouldBeEmpty.value) return;
 
       const washTier = form.washTier.value;
       const isMember = form.isMember.value;
-      const ratingsOk = state.rateQuality && state.rateFriendly && state.rateWait;
+      const ratingsOk = !!(state.rateQuality && state.rateFriendly && state.rateWait);
       const npsOk = state.nps !== null;
+      const contactOk = hasValidContact();
 
       document.getElementById('errWash').classList.toggle('show', !washTier);
       document.getElementById('errMember').classList.toggle('show', !isMember);
       document.getElementById('errRatings').classList.toggle('show', !ratingsOk);
       document.getElementById('errNps').classList.toggle('show', !npsOk);
-      if (!washTier || !isMember || !ratingsOk || !npsOk) return;
+      document.getElementById('errContact').classList.toggle('show', !contactOk);
+      if (!washTier || !isMember || !ratingsOk || !npsOk || !contactOk) {
+        const firstErr = form.querySelector('.err.show');
+        if (firstErr) firstErr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
 
       const btn = document.getElementById('submitBtn');
       btn.disabled = true;
-      btn.textContent = lang === 'en' ? 'Saving...' : 'Guardando...';
+      btn.textContent = t('saving');
 
       const checkedServices = Array.from(serviceChecks.querySelectorAll('input:checked')).map(cb => cb.value);
       const contactParts = [];
@@ -655,133 +951,212 @@
         contactInfo: contactParts.join(' | ')
       };
 
-      saveLocalBackup({ ...payload, status: 'Unused', redeemedBy: '', redeemedAt: '' });
-
-      const badge = document.getElementById('syncBadge');
       try {
         const result = await saveCodeToSheet(payload);
         if (result && result.ok) {
-          badge.textContent = lang === 'en' ? 'Saved live to WashUp Express sheet' : 'Guardado en vivo';
-          badge.classList.remove('warn');
+          lastSyncKind = 'live';
+          removeLocalBackup(code);
         } else {
-          badge.textContent = lang === 'en' ? 'Saved locally (sync pending)' : 'Guardado localmente';
-          badge.classList.add('warn');
+          saveLocalBackup({ ...payload, status: 'Unused', redeemedBy: '', redeemedAt: '' });
+          lastSyncKind = 'pending';
         }
       } catch (_) {
-        badge.textContent = lang === 'en' ? 'Saved locally (offline)' : 'Guardado localmente (sin conexión)';
-        badge.classList.add('warn');
+        saveLocalBackup({ ...payload, status: 'Unused', redeemedBy: '', redeemedAt: '' });
+        lastSyncKind = 'offline';
       }
-showSavedCoupon(code);
+
+      showSavedCoupon(code);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       btn.disabled = false;
-      btn.textContent = lang === 'en' ? enSnapshot.submit : dict.es.submit;
+      btn.textContent = t('submit');
     });
 
-    document.getElementById('copyBtn').addEventListener('click', () => {
+    function copyTextFallback(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text);
+      }
+      return new Promise((resolve, reject) => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy') ? resolve() : reject();
+        } catch (err) {
+          reject(err);
+        } finally {
+          document.body.removeChild(ta);
+        }
+      });
+    }
+
+    document.getElementById('copyBtn').addEventListener('click', async () => {
       const code = document.getElementById('codeDisplay').textContent;
-      navigator.clipboard?.writeText(code);
-      document.getElementById('copyBtn').textContent = lang === 'en' ? 'Copied!' : '¡Copiado!';
-      setTimeout(() => {
-        document.getElementById('copyBtn').textContent = lang === 'en' ? enSnapshot.copy : dict.es.copy;
-      }, 1500);
+      const btn = document.getElementById('copyBtn');
+      try {
+        await copyTextFallback(code);
+        btn.textContent = t('copiedCode');
+        setTimeout(() => { btn.textContent = t('copy'); }, 1500);
+      } catch (_) {}
     });
 
     document.getElementById('shareBtn').addEventListener('click', async () => {
       const shareBtn = document.getElementById('shareBtn');
-      try {
-        await navigator.clipboard.writeText(SHARE_URL);
-        shareBtn.textContent = lang === 'en' ? 'Link Copied!' : '¡Enlace Copiado!';
-        setTimeout(() => {
-          shareBtn.textContent = lang === 'en' ? enSnapshot.share : dict.es.share;
-        }, 1800);
-      } catch (_) {
-        if (navigator.share) {
-          navigator.share({
+      const codeUrl = window.location.href;
+      if (navigator.share) {
+        try {
+          await navigator.share({
             title: 'WashUp Express Survey',
             text: lang === 'en'
               ? 'Take the quick WashUp Express survey and get a FREE wash upgrade!'
               : '¡Responde la encuesta rápida de WashUp Express y obtén un upgrade GRATIS!',
             url: SHARE_URL
           });
-        }
+          return;
+        } catch (_) {}
+      }
+      try {
+        await copyTextFallback(SHARE_URL);
+        shareBtn.textContent = t('copiedLink');
+        setTimeout(() => { shareBtn.textContent = t('share'); }, 1800);
+      } catch (_) {
+        window.prompt('Copy link:', codeUrl);
       }
     });
-    const SAVED_CODE_KEY = "washup_saved_coupon_v1";
-let deferredInstallPrompt = null;
 
-// Capture Android Chrome install prompt
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  deferredInstallPrompt = e;
-});
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
 
-function showSavedCoupon(code) {
-  document.getElementById("codeDisplay").textContent = code;
-  form.classList.add("hidden");
-  document.getElementById("confirmCard").classList.remove("hidden");
-  localStorage.setItem(SAVED_CODE_KEY, code);
+    function showSavedCoupon(code) {
+      document.getElementById('codeDisplay').textContent = code;
+      document.getElementById('savedBanner').classList.add('hidden');
+      form.classList.add('hidden');
+      document.getElementById('confirmCard').classList.remove('hidden');
+      localStorage.setItem(SAVED_CODE_KEY, code);
 
-  // Put code in URL so "Add to Home Screen" always remembers it
-  const url = new URL(window.location.href);
-  url.searchParams.set("code", code);
-  window.history.replaceState({}, "", url.toString());
+      const url = new URL(window.location.href);
+      url.searchParams.set('code', code);
+      window.history.replaceState({}, '', url.toString());
 
-  checkCouponStatus(code);
-}
-
-async function checkCouponStatus(code) {
-  const pill = document.getElementById("liveStatusPill");
-  const meta = document.getElementById("liveStatusMeta");
-  const box = document.querySelector(".code-box");
-  if (!pill || !code) return;
-
-  try {
-    const res = await fetch(`${SCRIPT_URL}?action=checkStatus&code=${encodeURIComponent(code)}&t=${Date.now()}`);
-    const data = await res.json();
-    if (!data || !data.ok) return;
-
-    if (String(data.status).toLowerCase() === "redeemed") {
-      pill.textContent = "Redeemed ✓";
-      pill.style.background = "#fef3c7";
-      pill.style.color = "#b45309";
-      box.style.background = "#fffbeb";
-      box.style.borderColor = "#d97706";
-      const when = data.redeemedAt ? new Date(data.redeemedAt).toLocaleString() : "";
-      meta.textContent = when ? `Used on ${when}` : "This coupon has already been redeemed.";
-    } else {
-      pill.textContent = "Valid & Unused";
-      pill.style.background = "#e6f7ef";
-      pill.style.color = "#0d8a55";
-      box.style.background = "#f0faf5";
-      box.style.borderColor = "#0d8a55";
-      meta.textContent = data.expires ? `Expires ${data.expires}` : "";
+      renderSyncBadge();
+      checkCouponStatus(code);
     }
-  } catch (_) {
-    meta.textContent = "Saved on this device (connect to refresh status).";
-  }
-}
 
-// Add to Home Screen button click
-document.getElementById("addHomeBtn").addEventListener("click", async () => {
-  const iosTip = document.getElementById("iosTip");
-  if (deferredInstallPrompt) {
-    deferredInstallPrompt.prompt();
-    await deferredInstallPrompt.userChoice;
-    deferredInstallPrompt = null;
-  } else {
-    iosTip.classList.toggle("hidden");
-  }
-});
+    async function checkCouponStatus(code) {
+      if (!code) return;
+      lastStatus = { kind: 'checking', expires: EXPIRES_DATE, redeemedAt: '' };
+      renderStatusUI();
 
-// Auto-open saved coupon if launched from Home Screen or ?code= link
-(function restoreCouponOnLoad() {
-  const params = new URLSearchParams(window.location.search);
-  const urlCode = params.get("code");
-  const savedCode = urlCode || localStorage.getItem(SAVED_CODE_KEY);
-  if (savedCode && /^WU-[A-Z0-9]{4}/i.test(savedCode)) {
-    showSavedCoupon(savedCode.toUpperCase());
-  }
-})();
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=checkStatus&code=${encodeURIComponent(code)}&t=${Date.now()}`);
+        const data = await res.json();
+
+        if (!data || !data.ok) {
+          const pending = getLocalBackups().find(x => String(x.code || '').toUpperCase() === code.toUpperCase());
+          if (pending) {
+            try {
+              const retryRes = await saveCodeToSheet(pending);
+              if (retryRes && retryRes.ok) {
+                removeLocalBackup(code);
+                lastSyncKind = 'live';
+                lastStatus = { kind: 'valid', expires: pending.expires || EXPIRES_DATE, redeemedAt: '' };
+                renderSyncBadge();
+                renderStatusUI();
+                return;
+              }
+            } catch (_) {}
+            lastSyncKind = 'pending';
+            lastStatus = { kind: 'pending', expires: EXPIRES_DATE, redeemedAt: '' };
+            renderSyncBadge();
+            renderStatusUI();
+            return;
+          }
+          lastStatus = { kind: 'notFound', expires: '', redeemedAt: '' };
+          renderStatusUI();
+          return;
+        }
+
+        if (String(data.status).toLowerCase() === 'redeemed') {
+          lastStatus = { kind: 'redeemed', expires: data.expires || EXPIRES_DATE, redeemedAt: data.redeemedAt || '' };
+        } else {
+          lastStatus = { kind: 'valid', expires: data.expires || EXPIRES_DATE, redeemedAt: '' };
+        }
+        renderStatusUI();
+      } catch (_) {
+        lastStatus = { kind: 'offline', expires: EXPIRES_DATE, redeemedAt: '' };
+        renderStatusUI();
+      }
+    }
+
+    document.getElementById('addHomeBtn').addEventListener('click', async () => {
+      const tip = document.getElementById('installTip');
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        return;
+      }
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      tip.innerHTML = isIOS ? t('iosTip') : t('desktopTip');
+      tip.classList.toggle('hidden');
+    });
+
+    function startNewSurvey() {
+      form.reset();
+      state.rateQuality = 0;
+      state.rateFriendly = 0;
+      state.rateWait = 0;
+      state.nps = null;
+      document.querySelectorAll('.pill-btn.active').forEach(b => b.classList.remove('active'));
+      ['calloutYes', 'calloutNo', 'calloutUnsure', 'qObjection', 'qDetReason', 'qDetServices', 'callbackFields', 'installTip']
+        .forEach(id => document.getElementById(id).classList.add('hidden'));
+      document.querySelectorAll('.err.show').forEach(el => el.classList.remove('show'));
+      updateProgress();
+
+      const url = new URL(window.location.href);
+      url.searchParams.delete('code');
+      window.history.replaceState({}, '', url.toString());
+
+      document.getElementById('confirmCard').classList.add('hidden');
+      form.classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.getElementById('newSurveyBtn').addEventListener('click', () => {
+      localStorage.removeItem(SAVED_CODE_KEY);
+      startNewSurvey();
+    });
+
+    document.getElementById('viewSavedBtn').addEventListener('click', () => {
+      const saved = localStorage.getItem(SAVED_CODE_KEY);
+      if (saved) showSavedCoupon(saved.toUpperCase());
+    });
+
+    document.getElementById('dismissSavedBtn').addEventListener('click', () => {
+      localStorage.removeItem(SAVED_CODE_KEY);
+      document.getElementById('savedBanner').classList.add('hidden');
+    });
+
+    (function initOnLoad() {
+      const params = new URLSearchParams(window.location.search);
+      const urlCode = params.get('code');
+      if (urlCode && /^WU-[A-Z0-9]{4}/i.test(urlCode)) {
+        lastSyncKind = 'live';
+        showSavedCoupon(urlCode.toUpperCase());
+        return;
+      }
+      const savedCode = localStorage.getItem(SAVED_CODE_KEY);
+      if (savedCode && /^WU-[A-Z0-9]{4}/i.test(savedCode)) {
+        const cleanCode = savedCode.toUpperCase();
+        document.getElementById('savedBannerCode').textContent = cleanCode;
+        document.getElementById('savedBanner').classList.remove('hidden');
+      }
+    })();
   </script>
 </body>
 </html>
