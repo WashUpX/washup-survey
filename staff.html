@@ -593,6 +593,7 @@
     <main class="container">
       <div class="nav-tabs" id="navTabs">
         <button type="button" class="nav-tab active" data-panel="shiftPanel">My Shift <span id="myDuePill" class="badge flag hidden" style="margin-left:4px;">0</span></button>
+        <button type="button" class="nav-tab" data-panel="schedulePanel">Schedule</button>
         <button type="button" class="nav-tab" data-panel="staffPanel">Coupon Redemption</button>
         <button type="button" class="nav-tab" data-panel="msgPanel">Messages <span id="msgUnreadPill" class="badge flag hidden" style="margin-left:4px;">0</span></button>
         <button type="button" class="nav-tab" data-panel="ticketPanel">Work Tickets <span id="openTixPill" class="badge flag hidden" style="margin-left:4px;">0</span></button>
@@ -1018,6 +1019,230 @@
         </div>
       </section>
 
+      <!-- PANEL: SCHEDULE, DAILY HOURS & COMMISSIONS -->
+      <section id="schedulePanel" class="hidden">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Weekly Schedule, Hours &amp; Commissions</h2>
+              <p class="card-sub" id="schedWeekLabel">Loading week...</p>
+            </div>
+            <div class="row">
+              <button type="button" class="btn btn-secondary btn-sm" id="schedPrevBtn">◀ Prev</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="schedTodayBtn">This Week</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="schedNextBtn">Next ▶</button>
+              <select id="schedEmpFilter" style="width:auto; padding:7px 10px; font-size:13px;">
+                <option value="all">All Team</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" id="schedRefreshBtn">Refresh</button>
+            </div>
+          </div>
+          <div class="alert-box bad hidden" id="schedErr"></div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-label">Scheduled Hours</div><div class="kpi-val" id="schKpiSchedHrs">0h</div><div class="kpi-note" id="schKpiSchedSub">This week</div></div>
+          <div class="kpi green"><div class="kpi-label">Hours Worked</div><div class="kpi-val" id="schKpiWorkedHrs">0h</div><div class="kpi-note">From clock-ins</div></div>
+          <div class="kpi purple"><div class="kpi-label">Commissions</div><div class="kpi-val" id="schKpiComm">$0.00</div><div class="kpi-note">Earned this week</div></div>
+          <div class="kpi amber"><div class="kpi-label">Shifts</div><div class="kpi-val" id="schKpiCount">0</div><div class="kpi-note">Scheduled this week</div></div>
+        </div>
+
+        <!-- MANAGER / SUPERVISOR: ADD OR EDIT SCHEDULE -->
+        <div class="card admin-only hidden" id="schedEditorCard">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="schedFormTitle">Add / Edit Scheduled Shift</h2>
+              <p class="card-sub">Managers &amp; supervisors can assign shifts or copy last week's schedule.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="schedCopyWeekBtn">Copy Last Week</button>
+          </div>
+          <form id="schedForm" autocomplete="off">
+            <input type="hidden" id="schEditId" />
+            <div class="grid-3">
+              <div class="field" style="margin:0;">
+                <label for="schEmpSel">Employee</label>
+                <select id="schEmpSel" required></select>
+              </div>
+              <div class="field" style="margin:0;">
+                <label for="schDate">Date</label>
+                <input type="date" id="schDate" required style="width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;font:inherit;" />
+              </div>
+              <div class="field" style="margin:0;">
+                <label for="schStation">Station / Role</label>
+                <select id="schStation">
+                  <option value="Pay Lane / Sales">Pay Lane / Sales</option>
+                  <option value="Tunnel / Prep">Tunnel / Prep</option>
+                  <option value="Vacuums / Lot">Vacuums / Lot</option>
+                  <option value="Supervisor / Opener">Supervisor / Opener</option>
+                  <option value="Closer">Closer</option>
+                  <option value="Detailing">Detailing</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid-3" style="margin-top:10px;">
+              <div class="field" style="margin:0;">
+                <label for="schStart">Start Time</label>
+                <input type="time" id="schStart" value="08:00" required style="width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;font:inherit;" />
+              </div>
+              <div class="field" style="margin:0;">
+                <label for="schEnd">End Time</label>
+                <input type="time" id="schEnd" value="16:00" required style="width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;font:inherit;" />
+              </div>
+              <div class="field" style="margin:0;">
+                <label for="schNotes">Notes (optional)</label>
+                <input type="text" id="schNotes" placeholder="e.g. Opening checklist" />
+              </div>
+            </div>
+            <div class="row" style="margin-top:12px;">
+              <button type="submit" class="btn btn-primary" id="schSaveBtn">Save Shift</button>
+              <button type="button" class="btn btn-secondary hidden" id="schCancelBtn">Cancel Edit</button>
+              <span class="muted" id="schFormMsg"></span>
+            </div>
+          </form>
+        </div>
+
+        <!-- WEEKLY SCHEDULE LIST BY DAY -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Team Schedule</h2>
+              <p class="card-sub">All shifts scheduled Sunday–Saturday for the selected week.</p>
+            </div>
+          </div>
+          <div id="schedWeekGrid" class="list"></div>
+        </div>
+
+        <!-- DAILY HOURS WORKED & COMMISSIONS -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Daily Hours Worked &amp; Commissions</h2>
+              <p class="card-sub" id="dailyBreakdownSub">Tracks your daily clock-in hours and commissions earned each day.</p>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Day</th>
+                  <th>Employee</th>
+                  <th>Scheduled</th>
+                  <th>Hours Worked</th>
+                  <th>Commissions</th>
+                </tr>
+              </thead>
+              <tbody id="dailySummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- MANAGER / SUPERVISOR: LOG COMMISSIONS & ADJUST HOURS -->
+        <div class="two-col admin-only hidden" id="commHoursAdminRow">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="commFormTitle">Log / Edit Daily Commission</h2>
+                <p class="card-sub">Record memberships sold, wash upgrades, detailing, or bonuses.</p>
+              </div>
+            </div>
+            <form id="commForm" autocomplete="off">
+              <input type="hidden" id="commEditId" />
+              <div class="grid-2">
+                <div class="field" style="margin:0;">
+                  <label for="commEmpSel">Employee</label>
+                  <select id="commEmpSel" required></select>
+                </div>
+                <div class="field" style="margin:0;">
+                  <label for="commDate">Date</label>
+                  <input type="date" id="commDate" required style="width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;font:inherit;" />
+                </div>
+              </div>
+              <div class="grid-3" style="margin-top:10px;">
+                <div class="field" style="margin:0;">
+                  <label for="commCategory">Category</label>
+                  <select id="commCategory">
+                    <option value="VIP Memberships">VIP Memberships</option>
+                    <option value="Wash Upgrades">Wash Upgrades</option>
+                    <option value="Detailing">Detailing</option>
+                    <option value="Bonus / Spiff">Bonus / Spiff</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div class="field" style="margin:0;">
+                  <label for="commCount">Qty / Sales</label>
+                  <input type="number" id="commCount" min="0" step="1" value="1" style="width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;font:inherit;" />
+                </div>
+                <div class="field" style="margin:0;">
+                  <label for="commAmount">Commission ($)</label>
+                  <input type="number" id="commAmount" min="0" step="0.01" placeholder="15.00" required style="width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;font:inherit;" />
+                </div>
+              </div>
+              <div class="field" style="margin-top:10px;">
+                <label for="commNotes">Notes (optional)</label>
+                <input type="text" id="commNotes" placeholder="e.g. 3 Ultimate plans at Lane 1" />
+              </div>
+              <div class="row" style="margin-top:10px;">
+                <button type="submit" class="btn btn-ok" id="commSaveBtn">Save Commission</button>
+                <button type="button" class="btn btn-secondary hidden" id="commCancelBtn">Cancel Edit</button>
+                <span class="muted" id="commFormMsg"></span>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="hrsFormTitle">Adjust / Add Worked Hours</h2>
+                <p class="card-sub">Fix missed clock-ins/outs or add manual shift hours.</p>
+              </div>
+            </div>
+            <form id="hrsForm" autocomplete="off">
+              <input type="hidden" id="hrsEditId" />
+              <div class="grid-2">
+                <div class="field" style="margin:0;">
+                  <label for="hrsEmpSel">Employee</label>
+                  <select id="hrsEmpSel" required></select>
+                </div>
+                <div class="field" style="margin:0;">
+                  <label for="hrsDate">Date</label>
+                  <input type="date" id="hrsDate" required style="width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;font:inherit;" />
+                </div>
+              </div>
+              <div class="grid-3" style="margin-top:10px;">
+                <div class="field" style="margin:0;">
+                  <label for="hrsStart">Clock In</label>
+                  <input type="time" id="hrsStart" value="08:00" style="width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;font:inherit;" />
+                </div>
+                <div class="field" style="margin:0;">
+                  <label for="hrsEnd">Clock Out</label>
+                  <input type="time" id="hrsEnd" value="16:00" style="width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;font:inherit;" />
+                </div>
+                <div class="field" style="margin:0;">
+                  <label for="hrsOverride">Hours (auto if blank)</label>
+                  <input type="number" id="hrsOverride" min="0" step="0.01" placeholder="8.0" style="width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;font:inherit;" />
+                </div>
+              </div>
+              <div class="row" style="margin-top:10px;">
+                <button type="submit" class="btn btn-primary" id="hrsSaveBtn">Save Worked Hours</button>
+                <button type="button" class="btn btn-secondary hidden" id="hrsCancelBtn">Cancel Edit</button>
+                <span class="muted" id="hrsFormMsg"></span>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Commission Entries This Week</h2>
+              <p class="card-sub">Every recorded commission item for the selected week.</p>
+            </div>
+          </div>
+          <div id="commEntriesList" class="list"></div>
+        </div>
+      </section>
+
       <!-- PANEL 5: SHIFTS & TASKS (MANAGER) -->
       <section id="taskMgrPanel" class="hidden">
         <div class="kpi-grid">
@@ -1284,6 +1509,7 @@
       setupPush();
       loadMessages(true);
       loadTickets();
+      loadSchedule();
       if (isAdmin) fetchLiveUsers();
     }
 
@@ -1301,7 +1527,7 @@
     };
 
     function switchPanel(panelId) {
-      ['shiftPanel', 'staffPanel', 'msgPanel', 'ticketPanel', 'dashPanel', 'followPanel', 'teamPanel', 'taskMgrPanel'].forEach(id => {
+      ['shiftPanel', 'schedulePanel', 'staffPanel', 'msgPanel', 'ticketPanel', 'dashPanel', 'followPanel', 'teamPanel', 'taskMgrPanel'].forEach(id => {
         document.getElementById(id).classList.toggle('hidden', id !== panelId);
       });
       document.querySelectorAll('.nav-tab').forEach(t => {
@@ -1309,6 +1535,7 @@
       });
       if (sessionToken && panelId !== 'teamPanel' && Date.now() - lastSyncAt > 15000) loadLiveCodes();
       if (sessionToken && panelId === 'shiftPanel') loadShift();
+      if (sessionToken && panelId === 'schedulePanel') loadSchedule();
       if (sessionToken && panelId === 'msgPanel') loadMessages(false, true);
       if (sessionToken && panelId === 'ticketPanel') loadTickets();
       if (sessionToken && (panelId === 'taskMgrPanel' || panelId === 'dashPanel') && currentUser && currentUser.role === 'admin') loadManagerTasks();
@@ -2749,6 +2976,446 @@
     document.getElementById('tixFilterSel').onchange = renderTickets;
     document.getElementById('tixSearchInput').oninput = renderTickets;
     document.getElementById('tixRefreshBtn').onclick = () => loadTickets();
+
+    /* ================= SCHEDULE, DAILY HOURS & COMMISSIONS ================= */
+    let schedData = null;
+    let schedWeekStart = '';
+
+    function shiftWeekStr(yyyyMmDd, deltaDays) {
+      const p = String(yyyyMmDd).split('-').map(Number);
+      const d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + deltaDays));
+      return d.toISOString().slice(0, 10);
+    }
+
+    function fmtHm12(hm) {
+      const m = String(hm || '').match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return hm || '—';
+      let h = Number(m[1]);
+      const ap = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${h}:${m[2]} ${ap}`;
+    }
+
+    function fmtMoney(n) {
+      return '$' + (Number(n) || 0).toFixed(2);
+    }
+
+    function populateSchedSelects() {
+      const dir = (schedData && schedData.directory && schedData.directory.length)
+        ? schedData.directory
+        : (msgDir.length ? msgDir : (currentUser ? [currentUser] : []));
+      const isAdmin = currentUser && currentUser.role === 'admin';
+      const filterEl = document.getElementById('schedEmpFilter');
+      const prevFilter = filterEl.value || 'all';
+      if (isAdmin) {
+        filterEl.innerHTML = `<option value="all">All Team</option>` +
+          dir.map(u => `<option value="${esc(u.username)}">${esc(u.name)} (${esc(u.role)})</option>`).join('');
+      } else {
+        filterEl.innerHTML = `<option value="all">Everyone's Schedule</option><option value="mine">My Shifts Only</option>`;
+      }
+      if (Array.from(filterEl.options).some(o => o.value === prevFilter)) filterEl.value = prevFilter;
+
+      const empOpts = dir.map(u => `<option value="${esc(u.username)}">${esc(u.name)} (${esc(u.role)})</option>`).join('');
+      ['schEmpSel', 'commEmpSel', 'hrsEmpSel'].forEach(id => {
+        const sel = document.getElementById(id);
+        const prev = sel.value;
+        sel.innerHTML = empOpts;
+        if (prev && dir.some(u => u.username === prev)) sel.value = prev;
+      });
+      const defDate = (schedData && schedData.today) || new Date().toISOString().slice(0, 10);
+      ['schDate', 'commDate', 'hrsDate'].forEach(id => {
+        const inp = document.getElementById(id);
+        if (!inp.value) inp.value = defDate;
+      });
+    }
+
+    function renderSchedule() {
+      if (!schedData) return;
+      populateSchedSelects();
+      const isAdmin = currentUser && currentUser.role === 'admin';
+      const me = currentUser ? currentUser.username : '';
+      const filterVal = document.getElementById('schedEmpFilter').value;
+      const targetUser = isAdmin ? (filterVal === 'all' ? '' : filterVal) : (filterVal === 'mine' ? me : '');
+
+      document.getElementById('schedWeekLabel').textContent =
+        `${fmtDay(schedData.weekStart)} – ${fmtDay(schedData.weekEnd)}`;
+
+      const schedules = schedData.schedules || [];
+      const shifts = schedData.shifts || [];
+      const comms = schedData.commissions || [];
+
+      const mySchedules = schedules.filter(s => targetUser ? s.username === targetUser : (isAdmin || s.username === me));
+      const myShifts = shifts.filter(s => (isAdmin && targetUser) ? s.username === targetUser : (isAdmin ? true : s.username === me));
+      const myComms = comms.filter(c => (isAdmin && targetUser) ? c.username === targetUser : (isAdmin ? true : c.username === me));
+
+      const totalSchedHrs = mySchedules.reduce((a, b) => a + (Number(b.schedHours) || 0), 0);
+      const totalWorkedHrs = myShifts.reduce((a, b) => a + (Number(b.hours) || 0), 0);
+      const totalComm = myComms.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+
+      document.getElementById('schKpiSchedHrs').textContent = `${totalSchedHrs.toFixed(1)}h`;
+      document.getElementById('schKpiSchedSub').textContent = (isAdmin && !targetUser) ? 'Team total this week' : 'Selected this week';
+      document.getElementById('schKpiWorkedHrs').textContent = `${totalWorkedHrs.toFixed(1)}h`;
+      document.getElementById('schKpiComm').textContent = fmtMoney(totalComm);
+      document.getElementById('schKpiCount').textContent = mySchedules.length;
+
+      // 7-day schedule grid
+      const days = [];
+      for (let i = 0; i < 7; i++) days.push(shiftWeekStr(schedData.weekStart, i));
+
+      document.getElementById('schedWeekGrid').innerHTML = days.map(day => {
+        const isToday = day === schedData.today;
+        const dayRows = schedules.filter(s => s.date === day && (!targetUser || s.username === targetUser));
+        const rowsHtml = dayRows.length
+          ? dayRows.map(s => `
+              <div class="item" style="margin-top:6px;padding:10px 12px;${s.username === me ? 'border-left:4px solid var(--primary);background:#f8fbff;' : ''}">
+                <div>
+                  <div>
+                    <strong>${esc(s.name)}</strong>
+                    ${s.station ? `<span class="badge open" style="margin-left:6px;">${esc(s.station)}</span>` : ''}
+                  </div>
+                  <div class="muted">${esc(fmtHm12(s.startTime))} – ${esc(fmtHm12(s.endTime))} (${esc(Number(s.schedHours || 0).toFixed(1))}h)${s.notes ? ' · ' + esc(s.notes) : ''}</div>
+                </div>
+                ${isAdmin ? `<div class="row">
+                  <button type="button" class="btn btn-secondary btn-sm" data-sch-edit="${esc(s.schedId)}">Edit</button>
+                  <button type="button" class="btn btn-danger btn-sm" data-sch-del="${esc(s.schedId)}">Delete</button>
+                </div>` : ''}
+              </div>`).join('')
+          : `<div class="muted" style="margin-top:4px;">No shifts scheduled.</div>`;
+
+        return `<div style="border:1px solid var(--border);border-radius:12px;padding:12px;background:${isToday ? '#eff6ff' : '#fff'};">
+          <div class="row" style="justify-content:space-between;">
+            <strong style="font-size:14px;">${esc(fmtDay(day))}</strong>
+            ${isToday ? '<span class="badge open">TODAY</span>' : ''}
+          </div>
+          ${rowsHtml}
+        </div>`;
+      }).join('');
+
+      // Daily Hours Worked & Commissions breakdown table
+      document.getElementById('dailyBreakdownSub').textContent = isAdmin
+        ? 'Daily scheduled hours, actual clock-in hours, and commissions earned.'
+        : 'Your personal daily hours worked and commissions earned this week.';
+
+      const rowsMap = new Map();
+      const ensureRow = (date, username, name) => {
+        const k = `${date}|${username}`;
+        if (!rowsMap.has(k)) rowsMap.set(k, { date, username, name, schedHrs: 0, workedHrs: 0, live: false, shiftIds: [], commAmt: 0, commNotes: [] });
+        return rowsMap.get(k);
+      };
+
+      schedules.forEach(s => {
+        if (!isAdmin && s.username !== me) return;
+        if (isAdmin && targetUser && s.username !== targetUser) return;
+        const r = ensureRow(s.date, s.username, s.name);
+        r.schedHrs += Number(s.schedHours) || 0;
+      });
+      shifts.forEach(s => {
+        if (!isAdmin && s.username !== me) return;
+        if (isAdmin && targetUser && s.username !== targetUser) return;
+        const r = ensureRow(s.date, s.username, s.name);
+        r.workedHrs += Number(s.hours) || 0;
+        if (s.live) r.live = true;
+        if (s.shiftId) r.shiftIds.push(s);
+      });
+      comms.forEach(c => {
+        if (!isAdmin && c.username !== me) return;
+        if (isAdmin && targetUser && c.username !== targetUser) return;
+        const r = ensureRow(c.date, c.username, c.name);
+        r.commAmt += Number(c.amount) || 0;
+        r.commNotes.push(`${c.category}: ${fmtMoney(c.amount)}`);
+      });
+
+      const dailyRows = Array.from(rowsMap.values()).sort((a, b) =>
+        a.date < b.date ? -1 : a.date > b.date ? 1 : (a.name < b.name ? -1 : 1)
+      );
+
+      document.getElementById('dailySummaryBody').innerHTML = dailyRows.length
+        ? dailyRows.map(r => {
+            const editBtn = (isAdmin && r.shiftIds.length)
+              ? ` <button type="button" class="btn btn-secondary btn-sm" style="padding:3px 7px;font-size:11px;margin-left:4px;" data-hrs-edit="${esc(r.shiftIds[0].shiftId)}">Edit</button>`
+              : '';
+            return `<tr>
+              <td>${esc(fmtDay(r.date))}</td>
+              <td><strong>${esc(r.name)}</strong></td>
+              <td>${r.schedHrs ? r.schedHrs.toFixed(1) + 'h' : '—'}</td>
+              <td>${r.workedHrs ? `<strong>${r.workedHrs.toFixed(2)}h</strong>` : '—'}${r.live ? ' <span class="badge done">Live</span>' : ''}${editBtn}</td>
+              <td>${r.commAmt ? `<strong style="color:var(--ok);">${fmtMoney(r.commAmt)}</strong>` : '$0.00'}${r.commNotes.length ? `<div class="muted">${esc(r.commNotes.join(' · '))}</div>` : ''}</td>
+            </tr>`;
+          }).join('')
+        : `<tr><td colspan="5" class="muted">No scheduled shifts, worked hours, or commissions logged for this week yet.</td></tr>`;
+
+      // Commission entries list
+      document.getElementById('commEntriesList').innerHTML = myComms.length
+        ? myComms.map(c => `
+            <div class="item">
+              <div>
+                <div><strong>${esc(c.name)}</strong> · <span style="color:var(--ok);font-weight:800;">${fmtMoney(c.amount)}</span> <span class="badge open">${esc(c.category)}</span></div>
+                <div class="muted">${esc(fmtDay(c.date))}${c.count ? ` · Qty: ${esc(c.count)}` : ''}${c.notes ? ` · ${esc(c.notes)}` : ''}${c.loggedBy ? ` · Logged by ${esc(c.loggedBy)}` : ''}</div>
+              </div>
+              ${isAdmin ? `<div class="row">
+                <button type="button" class="btn btn-secondary btn-sm" data-comm-edit="${esc(c.commId)}">Edit</button>
+                <button type="button" class="btn btn-danger btn-sm" data-comm-del="${esc(c.commId)}">Delete</button>
+              </div>` : ''}
+            </div>`).join('')
+        : `<div class="muted">No commission entries recorded for this week yet.</div>`;
+    }
+
+    async function loadSchedule(weekStart = schedWeekStart) {
+      if (!sessionToken) return;
+      try {
+        const data = await taskApi('getSchedule', weekStart ? { weekStart } : {});
+        schedData = data;
+        schedWeekStart = data.weekStart;
+        if (data.directory && data.directory.length) msgDir = data.directory;
+        showCommError(null, 'schedErr');
+        renderSchedule();
+      } catch (err) {
+        showCommError(err, 'schedErr');
+      }
+    }
+
+    document.getElementById('schedPrevBtn').onclick = () => {
+      if (schedData) loadSchedule(shiftWeekStr(schedData.weekStart, -7));
+    };
+    document.getElementById('schedNextBtn').onclick = () => {
+      if (schedData) loadSchedule(shiftWeekStr(schedData.weekStart, 7));
+    };
+    document.getElementById('schedTodayBtn').onclick = () => loadSchedule('');
+    document.getElementById('schedRefreshBtn').onclick = () => loadSchedule();
+    document.getElementById('schedEmpFilter').onchange = renderSchedule;
+
+    document.getElementById('schedCopyWeekBtn').onclick = async () => {
+      if (!schedData) return;
+      const btn = document.getElementById('schedCopyWeekBtn');
+      if (!confirm('Copy all shifts from the previous week into this week?')) return;
+      btn.disabled = true;
+      btn.textContent = 'Copying...';
+      try {
+        const data = await taskApi('copyScheduleWeek', { weekStart: schedData.weekStart });
+        schedData = data;
+        showCommError(null, 'schedErr');
+        renderSchedule();
+      } catch (err) {
+        showCommError(err, 'schedErr');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Copy Last Week';
+      }
+    };
+
+    function resetSchedForm() {
+      document.getElementById('schedForm').reset();
+      document.getElementById('schEditId').value = '';
+      document.getElementById('schStart').value = '08:00';
+      document.getElementById('schEnd').value = '16:00';
+      document.getElementById('schedFormTitle').textContent = 'Add / Edit Scheduled Shift';
+      document.getElementById('schSaveBtn').textContent = 'Save Shift';
+      document.getElementById('schCancelBtn').classList.add('hidden');
+      if (schedData && schedData.today) document.getElementById('schDate').value = schedData.today;
+    }
+    document.getElementById('schCancelBtn').onclick = resetSchedForm;
+
+    document.getElementById('schedForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('schSaveBtn');
+      const msg = document.getElementById('schFormMsg');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      msg.textContent = '';
+      try {
+        const data = await taskApi('saveSchedule', {
+          schedId: document.getElementById('schEditId').value,
+          username: document.getElementById('schEmpSel').value,
+          date: document.getElementById('schDate').value,
+          startTime: document.getElementById('schStart').value,
+          endTime: document.getElementById('schEnd').value,
+          station: document.getElementById('schStation').value,
+          notes: document.getElementById('schNotes').value.trim(),
+          weekStart: schedWeekStart
+        });
+        schedData = data;
+        resetSchedForm();
+        renderSchedule();
+        msg.textContent = 'Saved!';
+        setTimeout(() => { msg.textContent = ''; }, 2500);
+      } catch (err) {
+        showCommError(err, 'schedErr');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = document.getElementById('schEditId').value ? 'Update Shift' : 'Save Shift';
+      }
+    });
+
+    document.getElementById('schedWeekGrid').addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('[data-sch-edit]');
+      if (editBtn && schedData) {
+        const s = (schedData.schedules || []).find(x => x.schedId === editBtn.dataset.schEdit);
+        if (!s) return;
+        document.getElementById('schEditId').value = s.schedId;
+        document.getElementById('schEmpSel').value = s.username;
+        document.getElementById('schDate').value = s.date;
+        document.getElementById('schStart').value = s.startTime;
+        document.getElementById('schEnd').value = s.endTime;
+        document.getElementById('schStation').value = s.station || 'Other';
+        document.getElementById('schNotes').value = s.notes || '';
+        document.getElementById('schedFormTitle').textContent = `Editing Shift (${s.name} · ${s.date})`;
+        document.getElementById('schSaveBtn').textContent = 'Update Shift';
+        document.getElementById('schCancelBtn').classList.remove('hidden');
+        document.getElementById('schedEditorCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      const delBtn = e.target.closest('[data-sch-del]');
+      if (delBtn) {
+        if (!confirm('Remove this scheduled shift?')) return;
+        delBtn.disabled = true;
+        try {
+          schedData = await taskApi('deleteSchedule', { schedId: delBtn.dataset.schDel, weekStart: schedWeekStart });
+          renderSchedule();
+        } catch (err) {
+          delBtn.disabled = false;
+          showCommError(err, 'schedErr');
+        }
+      }
+    });
+
+    function resetCommForm() {
+      document.getElementById('commForm').reset();
+      document.getElementById('commEditId').value = '';
+      document.getElementById('commCount').value = '1';
+      document.getElementById('commFormTitle').textContent = 'Log / Edit Daily Commission';
+      document.getElementById('commSaveBtn').textContent = 'Save Commission';
+      document.getElementById('commCancelBtn').classList.add('hidden');
+      if (schedData && schedData.today) document.getElementById('commDate').value = schedData.today;
+    }
+    document.getElementById('commCancelBtn').onclick = resetCommForm;
+
+    document.getElementById('commForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('commSaveBtn');
+      const msg = document.getElementById('commFormMsg');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      msg.textContent = '';
+      try {
+        const data = await taskApi('saveCommission', {
+          commId: document.getElementById('commEditId').value,
+          username: document.getElementById('commEmpSel').value,
+          date: document.getElementById('commDate').value,
+          category: document.getElementById('commCategory').value,
+          count: document.getElementById('commCount').value,
+          amount: document.getElementById('commAmount').value,
+          notes: document.getElementById('commNotes').value.trim(),
+          weekStart: schedWeekStart
+        });
+        schedData = data;
+        resetCommForm();
+        renderSchedule();
+        msg.textContent = 'Saved!';
+        setTimeout(() => { msg.textContent = ''; }, 2500);
+      } catch (err) {
+        showCommError(err, 'schedErr');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = document.getElementById('commEditId').value ? 'Update Commission' : 'Save Commission';
+      }
+    });
+
+    document.getElementById('commEntriesList').addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('[data-comm-edit]');
+      if (editBtn && schedData) {
+        const c = (schedData.commissions || []).find(x => x.commId === editBtn.dataset.commEdit);
+        if (!c) return;
+        document.getElementById('commEditId').value = c.commId;
+        document.getElementById('commEmpSel').value = c.username;
+        document.getElementById('commDate').value = c.date;
+        document.getElementById('commCategory').value = c.category;
+        document.getElementById('commCount').value = c.count;
+        document.getElementById('commAmount').value = c.amount;
+        document.getElementById('commNotes').value = c.notes || '';
+        document.getElementById('commFormTitle').textContent = `Editing Commission (${c.name} · ${c.date})`;
+        document.getElementById('commSaveBtn').textContent = 'Update Commission';
+        document.getElementById('commCancelBtn').classList.remove('hidden');
+        document.getElementById('commForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      const delBtn = e.target.closest('[data-comm-del]');
+      if (delBtn) {
+        if (!confirm('Delete this commission entry?')) return;
+        delBtn.disabled = true;
+        try {
+          schedData = await taskApi('deleteCommission', { commId: delBtn.dataset.commDel, weekStart: schedWeekStart });
+          renderSchedule();
+        } catch (err) {
+          delBtn.disabled = false;
+          showCommError(err, 'schedErr');
+        }
+      }
+    });
+
+    function resetHrsForm() {
+      document.getElementById('hrsForm').reset();
+      document.getElementById('hrsEditId').value = '';
+      document.getElementById('hrsStart').value = '08:00';
+      document.getElementById('hrsEnd').value = '16:00';
+      document.getElementById('hrsFormTitle').textContent = 'Adjust / Add Worked Hours';
+      document.getElementById('hrsSaveBtn').textContent = 'Save Worked Hours';
+      document.getElementById('hrsCancelBtn').classList.add('hidden');
+      if (schedData && schedData.today) document.getElementById('hrsDate').value = schedData.today;
+    }
+    document.getElementById('hrsCancelBtn').onclick = resetHrsForm;
+
+    document.getElementById('dailySummaryBody').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-hrs-edit]');
+      if (!btn || !schedData) return;
+      const sh = (schedData.shifts || []).find(s => s.shiftId === btn.dataset.hrsEdit);
+      if (!sh) return;
+      document.getElementById('hrsEditId').value = sh.shiftId;
+      document.getElementById('hrsEmpSel').value = sh.username;
+      document.getElementById('hrsDate').value = sh.date;
+      if (sh.clockIn) {
+        const dIn = new Date(sh.clockIn);
+        document.getElementById('hrsStart').value = `${String(dIn.getHours()).padStart(2, '0')}:${String(dIn.getMinutes()).padStart(2, '0')}`;
+      }
+      if (sh.clockOut) {
+        const dOut = new Date(sh.clockOut);
+        document.getElementById('hrsEnd').value = `${String(dOut.getHours()).padStart(2, '0')}:${String(dOut.getMinutes()).padStart(2, '0')}`;
+      }
+      document.getElementById('hrsOverride').value = sh.hours;
+      document.getElementById('hrsFormTitle').textContent = `Editing Hours (${sh.name} · ${sh.date})`;
+      document.getElementById('hrsSaveBtn').textContent = 'Update Worked Hours';
+      document.getElementById('hrsCancelBtn').classList.remove('hidden');
+      document.getElementById('hrsForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    document.getElementById('hrsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('hrsSaveBtn');
+      const msg = document.getElementById('hrsFormMsg');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      msg.textContent = '';
+      try {
+        const data = await taskApi('saveShiftHours', {
+          shiftId: document.getElementById('hrsEditId').value,
+          username: document.getElementById('hrsEmpSel').value,
+          date: document.getElementById('hrsDate').value,
+          startTime: document.getElementById('hrsStart').value,
+          endTime: document.getElementById('hrsEnd').value,
+          hours: document.getElementById('hrsOverride').value,
+          weekStart: schedWeekStart
+        });
+        schedData = data;
+        resetHrsForm();
+        renderSchedule();
+        msg.textContent = 'Saved!';
+        setTimeout(() => { msg.textContent = ''; }, 2500);
+      } catch (err) {
+        showCommError(err, 'schedErr');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = document.getElementById('hrsEditId').value ? 'Update Worked Hours' : 'Save Worked Hours';
+      }
+    });
 
     // Restore active session token if tab was refreshed
     try {
